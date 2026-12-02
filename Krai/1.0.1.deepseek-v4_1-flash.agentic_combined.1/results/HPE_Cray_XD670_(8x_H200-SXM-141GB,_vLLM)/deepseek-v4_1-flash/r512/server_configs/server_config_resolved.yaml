@@ -1,0 +1,56 @@
+name: dsv41f-c512-long-endpoints-nvidia-v032-opt-g2048
+launch:
+  model: deepseek-ai/DeepSeek-V4.1-Flash
+  model_label: dsv41f
+  bench_size: long
+  scenario: endpoints
+  target_concurrency: 512
+  bench_mode: both
+  patch_num: null
+  profile: false
+  no_flag: false
+  vllm_pin: v0.32.0
+  tag: v032-opt-g2048
+  repro: false
+vllm_config:
+  env:
+    VLLM_ENGINE_READY_TIMEOUT_S: 2700
+    VLLM_USE_RUST_FRONTEND: 1
+    GPL_MASK_VARIANT: loop
+    GPL_TOPK_VARIANT: e18
+    GPL_FLAGS_VARIANT: bounded
+    VLLM_DISABLED_KERNELS: HummingMxfp8LinearKernel,MarlinMxfp8LinearKernel
+    VLLM_HUMMING_MOE_GEMM_TYPE: indexed
+    VLLM_HUMMING_INPUT_QUANT_CONFIG: '{"dtype":"float8e4m3"}'
+  fixed_params:
+    revision: dba1be0a40aa45a94ad051997016db3960a90277
+    tokenizer-mode: deepseek_v41
+    tool-call-parser: deepseek_v41
+    reasoning-parser: deepseek_v41
+    enable-auto-tool-choice: true
+    language-model-only: true
+    engram-config:
+      cpu_offload: true
+      dp_shared_memory: true
+    tensor-parallel-size: 2
+    enable-prefix-caching: true
+    async-scheduling: true
+    enable-expert-parallel: true
+    compilation-config:
+      cudagraph_mode: FULL_AND_PIECEWISE
+      max_cudagraph_capture_size: 2048
+    max-num-seqs: 1024
+    max-num-batched-tokens: 8192
+    gpu-memory-utilization: 0.9
+    data-parallel-size: 4
+    speculative-config:
+      method: dspark
+      revision: dba1be0a40aa45a94ad051997016db3960a90277
+      num_speculative_tokens: 3
+      draft_sample_method: probabilistic
+      rejection_sample_method: block
+      enable_adaptive_verification: false
+      disable_eagle_block_drop: true
+    cudagraph-metrics: true
+    kernel-config:
+      moe_backend: humming

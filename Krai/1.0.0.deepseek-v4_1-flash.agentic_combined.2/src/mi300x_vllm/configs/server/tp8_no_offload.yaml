@@ -1,0 +1,24 @@
+# EXPERIMENT: tp8-no-offload
+# TP8 WITHOUT Engram CPU offload — all KV tables stay in HBM.
+# Try this if profiling shows peak HBM < 160 GB/GPU (leaves 32 GB headroom).
+# Expected benefit: lower inter-device latency, no host memory bandwidth bottleneck.
+# Risk: OOM if Engram tables exceed HBM at high concurrency.
+#
+# Branch: exp/tp8-no-offload
+# Compare against: exp/tp8-engram-offload
+
+extends: base.yaml
+
+delta:
+  serve_flags:
+    # engram-config intentionally omitted — no CPU offload
+    enable-prefix-caching: true
+    async-scheduling: true
+    speculative-config: >-
+      {"method":"dspark",
+       "revision":"dba1be0a40aa45a94ad051997016db3960a90277",
+       "num_speculative_tokens":5,
+       "draft_sample_method":"probabilistic",
+       "rejection_sample_method":"block",
+       "enable_adaptive_verification":false,
+       "disable_eagle_block_drop":true}

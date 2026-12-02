@@ -1,0 +1,68 @@
+# vLLM server launch(es) of this point, parsed from server_cmd.txt (the exact docker run command lines).
+# One value per flag: the effective one. Where server_cmd.txt repeats a flag (base flags, then per-point overrides),
+# vLLM uses the last occurrence; the replica log's "non-default args" line confirms the values listed here.
+replicas:
+- replica: 0
+  image: krai/vllm-openai-rocm-dsv41:frozen-20261028-ada2334c9f02
+  env:
+    ROCR_VISIBLE_DEVICES: 0,1,2,3
+    VLLM_ROCM_USE_AITER: 1
+    VLLM_ROCM_USE_AITER_MOE: 1
+    VLLM_USE_BREAKABLE_CUDAGRAPH: 1
+    VLLM_ENGINE_READY_TIMEOUT_S: 2700
+    SAFETENSORS_FAST_GPU: 1
+    HIP_FORCE_DEV_KERNARG: 1
+    OMP_NUM_THREADS: 1
+  docker_args: -d --name vllm-fast-0 --ulimit nofile=1048576:1048576 --ipc host --privileged --device /dev/kfd --device /dev/dri --security-opt seccomp=unconfined --network host -v /mnt/llm_data/krai/models/DeepSeek-V4.1-Flash:/models/DeepSeek-V4.1-Flash:ro -v /mnt/llm_data/krai/triton_cache:/root/.triton/cache
+  vllm_args:
+    /models/DeepSeek-V4.1-Flash: true
+    served-model-name: 'deepseek-ai/DeepSeek-V4.1-Flash'
+    host: '0.0.0.0'
+    port: '9001'
+    tensor-parallel-size: '4'
+    gpu-memory-utilization: '0.9'
+    moe-backend: 'aiter'
+    max-num-seqs: '320'
+    max-num-batched-tokens: '8192'
+    max-cudagraph-capture-size: '1024'
+    compilation-config: '{"cudagraph_mode":"FULL_AND_PIECEWISE"}'
+    engram-config: '{"cpu_offload":true}'
+    enable-prefix-caching: true
+    language-model-only: true
+    tokenizer-mode: 'deepseek_v41'
+    tool-call-parser: 'deepseek_v41'
+    reasoning-parser: 'deepseek_v41'
+    enable-auto-tool-choice: true
+    speculative-config: '{"method":"dspark","num_speculative_tokens":5,"draft_sample_method":"probabilistic","rejection_sample_method":"block","enable_adaptive_verification":false,"disable_eagle_block_drop":true}'
+- replica: 1
+  image: krai/vllm-openai-rocm-dsv41:frozen-20261028-ada2334c9f02
+  env:
+    ROCR_VISIBLE_DEVICES: 4,5,6,7
+    VLLM_ROCM_USE_AITER: 1
+    VLLM_ROCM_USE_AITER_MOE: 1
+    VLLM_USE_BREAKABLE_CUDAGRAPH: 1
+    VLLM_ENGINE_READY_TIMEOUT_S: 2700
+    SAFETENSORS_FAST_GPU: 1
+    HIP_FORCE_DEV_KERNARG: 1
+    OMP_NUM_THREADS: 1
+  docker_args: -d --name vllm-fast-1 --ulimit nofile=1048576:1048576 --ipc host --privileged --device /dev/kfd --device /dev/dri --security-opt seccomp=unconfined --network host -v /mnt/llm_data/krai/models/DeepSeek-V4.1-Flash:/models/DeepSeek-V4.1-Flash:ro -v /mnt/llm_data/krai/triton_cache:/root/.triton/cache
+  vllm_args:
+    /models/DeepSeek-V4.1-Flash: true
+    served-model-name: 'deepseek-ai/DeepSeek-V4.1-Flash'
+    host: '0.0.0.0'
+    port: '9002'
+    tensor-parallel-size: '4'
+    gpu-memory-utilization: '0.9'
+    moe-backend: 'aiter'
+    max-num-seqs: '320'
+    max-num-batched-tokens: '8192'
+    max-cudagraph-capture-size: '1024'
+    compilation-config: '{"cudagraph_mode":"FULL_AND_PIECEWISE"}'
+    engram-config: '{"cpu_offload":true}'
+    enable-prefix-caching: true
+    language-model-only: true
+    tokenizer-mode: 'deepseek_v41'
+    tool-call-parser: 'deepseek_v41'
+    reasoning-parser: 'deepseek_v41'
+    enable-auto-tool-choice: true
+    speculative-config: '{"method":"dspark","num_speculative_tokens":5,"draft_sample_method":"probabilistic","rejection_sample_method":"block","enable_adaptive_verification":false,"disable_eagle_block_drop":true}'

@@ -1,0 +1,50 @@
+{
+  "system_desc_id": "Dell_PowerEdge_XE9680_(8x_MI300X-OAM-192GB,_vLLM_+_Krai_MoE_kernels)",
+  "cooling": "air",
+  "node_sets": [
+    {
+      "node_set_id": 0,
+      "system_node_ensemble_id": 0,
+      "nodes_provisioned": 1,
+      "power_method": "component_sum",
+      "components": {
+        "cpu": {
+          "model": "Intel(R) Xeon(R) Platinum 8460Y+",
+          "count_per_node": 2,
+          "tdp_per_unit": {
+            "value_w": 300,
+            "source_type": "vendor_spec",
+            "source": "https://www.intel.com/content/www/us/en/products/sku/231736/intel-xeon-platinum-8460y-processor-105m-cache-2-00-ghz/specifications.html"
+          }
+        },
+        "accelerator": {
+          "model": "AMD Instinct MI300X OAM",
+          "count_per_node": 8,
+          "tdp_per_unit": {
+            "value_w": 750,
+            "source_type": "vendor_spec",
+            "source": "https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html"
+          }
+        },
+        "scale_up_network": {
+          "method": "none",
+          "switch_count": 0
+        }
+      }
+    }
+  ],
+  "scale_out": {
+    "present": false
+  },
+  "computed": {
+    "major_components_w": 6600,
+    "overhead_fraction": 0.5,
+    "other_components_w": 3300,
+    "published_node_power_w": 0,
+    "scale_out_switch_power_w": 0,
+    "total_system_power_w": 9900
+  },
+  "provisioned_power_kw": 9.9,
+  "mlc_estimated_power": false,
+  "notes": "§4.5.2 component sum for one air-cooled node: major components 2 x 300 W (Xeon Platinum 8460Y+) + 8 x 750 W (Instinct MI300X OAM) = 6,600 W; other components 0.50 x 6,600 W = 3,300 W (air-cooled overhead); total 9,900 W = 9.90 kW. Scale-up: 8 GPUs fully connected via Infinity Fabric (xGMI) links on the OAM baseboard; no scale-up switch. Link power is within the accelerator TDP. No scale-out fabric: single node."
+}

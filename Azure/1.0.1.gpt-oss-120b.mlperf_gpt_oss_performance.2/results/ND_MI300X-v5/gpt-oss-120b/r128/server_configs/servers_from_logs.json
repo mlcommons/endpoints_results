@@ -1,0 +1,233 @@
+{
+  "note": "Not recorded at launch: this point was run before run_benchmark.sh recorded server_configs/servers.json. Each server's arguments and Triton MoE config are what vLLM logged at start-up (its 'non-default args' line), copied from the server logs in logs/. Environment, GPU and CPU binding are fixed by scripts/run_benchmark.sh (below); the image is the run_benchmark.sh image as present on the node that ran the point.",
+  "launch_timestamp": "20261022_080313",
+  "image": "vllm/vllm-openai-rocm:v0.31.0",
+  "image_id": "sha256:749f6f3f944f12af49966ac523c1f8573e4b229594b541954bd5f879b4496b1f",
+  "created": "2026-10-03T07:59:37.762819554Z",
+  "image_digests": [
+    "vllm/vllm-openai-rocm@sha256:749f6f3f944f12af49966ac523c1f8573e4b229594b541954bd5f879b4496b1f"
+  ],
+  "tensor_parallel": 1,
+  "env": [
+    "HIP_FORCE_DEV_KERNARG=1",
+    "SAFETENSORS_FAST_GPU=1",
+    "USE_FASTSAFETENSOR=1",
+    "VLLM_ENGINE_ITERATION_TIMEOUT_S=36000",
+    "VLLM_LOGGING_LEVEL=INFO",
+    "VLLM_ROCM_USE_AITER=1",
+    "VLLM_ROCM_USE_AITER_MOE=0",
+    "VLLM_TUNED_CONFIG_FOLDER=/moe_configs",
+    "VLLM_USE_TRITON_FLASH_ATTN=0",
+    "VLLM_USE_V1=1"
+  ],
+  "gpu_and_cpu_binding": "server i on GPU i (HIP_VISIBLE_DEVICES=i), CPUs and memory bound to the GPU's NUMA node",
+  "servers": [
+    {
+      "container": "gpt-oss-vllm-gpu0",
+      "log": "logs/vllm_server_conc128_8x_tp1_20261022_080313_gpt-oss-vllm-gpu0.log",
+      "vllm_version": "0.31.0",
+      "non_default_args": {
+        "model_tag": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "model": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "dtype": "bfloat16",
+        "max_model_len": 36864,
+        "quantization": "quark",
+        "served_model_name": [
+          "openai/gpt-oss-120b"
+        ],
+        "block_size": 64,
+        "gpu_memory_utilization": 0.95,
+        "kv_cache_dtype": "fp8",
+        "enable_prefix_caching": false,
+        "max_num_batched_tokens": 65536,
+        "max_num_seqs": 1792,
+        "enable_chunked_prefill": true,
+        "async_scheduling": true,
+        "disable_log_stats": true
+      },
+      "moe_config": "tuned: E=128,N=2880,device_name=AMD_Instinct_MI300X,dtype=fp8_w8a8.json"
+    },
+    {
+      "container": "gpt-oss-vllm-gpu1",
+      "log": "logs/vllm_server_conc128_8x_tp1_20261022_080313_gpt-oss-vllm-gpu1.log",
+      "vllm_version": "0.31.0",
+      "non_default_args": {
+        "model_tag": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "port": 8001,
+        "model": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "dtype": "bfloat16",
+        "max_model_len": 36864,
+        "quantization": "quark",
+        "served_model_name": [
+          "openai/gpt-oss-120b"
+        ],
+        "block_size": 64,
+        "gpu_memory_utilization": 0.95,
+        "kv_cache_dtype": "fp8",
+        "enable_prefix_caching": false,
+        "max_num_batched_tokens": 65536,
+        "max_num_seqs": 1792,
+        "enable_chunked_prefill": true,
+        "async_scheduling": true,
+        "disable_log_stats": true
+      },
+      "moe_config": "tuned: E=128,N=2880,device_name=AMD_Instinct_MI300X,dtype=fp8_w8a8.json"
+    },
+    {
+      "container": "gpt-oss-vllm-gpu2",
+      "log": "logs/vllm_server_conc128_8x_tp1_20261022_080313_gpt-oss-vllm-gpu2.log",
+      "vllm_version": "0.31.0",
+      "non_default_args": {
+        "model_tag": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "port": 8002,
+        "model": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "dtype": "bfloat16",
+        "max_model_len": 36864,
+        "quantization": "quark",
+        "served_model_name": [
+          "openai/gpt-oss-120b"
+        ],
+        "block_size": 64,
+        "gpu_memory_utilization": 0.95,
+        "kv_cache_dtype": "fp8",
+        "enable_prefix_caching": false,
+        "max_num_batched_tokens": 65536,
+        "max_num_seqs": 1792,
+        "enable_chunked_prefill": true,
+        "async_scheduling": true,
+        "disable_log_stats": true
+      },
+      "moe_config": "tuned: E=128,N=2880,device_name=AMD_Instinct_MI300X,dtype=fp8_w8a8.json"
+    },
+    {
+      "container": "gpt-oss-vllm-gpu3",
+      "log": "logs/vllm_server_conc128_8x_tp1_20261022_080313_gpt-oss-vllm-gpu3.log",
+      "vllm_version": "0.31.0",
+      "non_default_args": {
+        "model_tag": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "port": 8003,
+        "model": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "dtype": "bfloat16",
+        "max_model_len": 36864,
+        "quantization": "quark",
+        "served_model_name": [
+          "openai/gpt-oss-120b"
+        ],
+        "block_size": 64,
+        "gpu_memory_utilization": 0.95,
+        "kv_cache_dtype": "fp8",
+        "enable_prefix_caching": false,
+        "max_num_batched_tokens": 65536,
+        "max_num_seqs": 1792,
+        "enable_chunked_prefill": true,
+        "async_scheduling": true,
+        "disable_log_stats": true
+      },
+      "moe_config": "tuned: E=128,N=2880,device_name=AMD_Instinct_MI300X,dtype=fp8_w8a8.json"
+    },
+    {
+      "container": "gpt-oss-vllm-gpu4",
+      "log": "logs/vllm_server_conc128_8x_tp1_20261022_080313_gpt-oss-vllm-gpu4.log",
+      "vllm_version": "0.31.0",
+      "non_default_args": {
+        "model_tag": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "port": 8004,
+        "model": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "dtype": "bfloat16",
+        "max_model_len": 36864,
+        "quantization": "quark",
+        "served_model_name": [
+          "openai/gpt-oss-120b"
+        ],
+        "block_size": 64,
+        "gpu_memory_utilization": 0.95,
+        "kv_cache_dtype": "fp8",
+        "enable_prefix_caching": false,
+        "max_num_batched_tokens": 65536,
+        "max_num_seqs": 1792,
+        "enable_chunked_prefill": true,
+        "async_scheduling": true,
+        "disable_log_stats": true
+      },
+      "moe_config": "tuned: E=128,N=2880,device_name=AMD_Instinct_MI300X,dtype=fp8_w8a8.json"
+    },
+    {
+      "container": "gpt-oss-vllm-gpu5",
+      "log": "logs/vllm_server_conc128_8x_tp1_20261022_080313_gpt-oss-vllm-gpu5.log",
+      "vllm_version": "0.31.0",
+      "non_default_args": {
+        "model_tag": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "port": 8005,
+        "model": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "dtype": "bfloat16",
+        "max_model_len": 36864,
+        "quantization": "quark",
+        "served_model_name": [
+          "openai/gpt-oss-120b"
+        ],
+        "block_size": 64,
+        "gpu_memory_utilization": 0.95,
+        "kv_cache_dtype": "fp8",
+        "enable_prefix_caching": false,
+        "max_num_batched_tokens": 65536,
+        "max_num_seqs": 1792,
+        "enable_chunked_prefill": true,
+        "async_scheduling": true,
+        "disable_log_stats": true
+      },
+      "moe_config": "tuned: E=128,N=2880,device_name=AMD_Instinct_MI300X,dtype=fp8_w8a8.json"
+    },
+    {
+      "container": "gpt-oss-vllm-gpu6",
+      "log": "logs/vllm_server_conc128_8x_tp1_20261022_080313_gpt-oss-vllm-gpu6.log",
+      "vllm_version": "0.31.0",
+      "non_default_args": {
+        "model_tag": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "port": 8006,
+        "model": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "dtype": "bfloat16",
+        "max_model_len": 36864,
+        "quantization": "quark",
+        "served_model_name": [
+          "openai/gpt-oss-120b"
+        ],
+        "block_size": 64,
+        "gpu_memory_utilization": 0.95,
+        "kv_cache_dtype": "fp8",
+        "enable_prefix_caching": false,
+        "max_num_batched_tokens": 65536,
+        "max_num_seqs": 1792,
+        "enable_chunked_prefill": true,
+        "async_scheduling": true,
+        "disable_log_stats": true
+      },
+      "moe_config": "tuned: E=128,N=2880,device_name=AMD_Instinct_MI300X,dtype=fp8_w8a8.json"
+    },
+    {
+      "container": "gpt-oss-vllm-gpu7",
+      "log": "logs/vllm_server_conc128_8x_tp1_20261022_080313_gpt-oss-vllm-gpu7.log",
+      "vllm_version": "0.31.0",
+      "non_default_args": {
+        "model_tag": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "port": 8007,
+        "model": "/models/gpt-oss-120b-w-fp8-a-fp8-attn-fp8",
+        "dtype": "bfloat16",
+        "max_model_len": 36864,
+        "quantization": "quark",
+        "served_model_name": [
+          "openai/gpt-oss-120b"
+        ],
+        "block_size": 64,
+        "gpu_memory_utilization": 0.95,
+        "kv_cache_dtype": "fp8",
+        "enable_prefix_caching": false,
+        "max_num_batched_tokens": 65536,
+        "max_num_seqs": 1792,
+        "enable_chunked_prefill": true,
+        "async_scheduling": true,
+        "disable_log_stats": true
+      },
+      "moe_config": "tuned: E=128,N=2880,device_name=AMD_Instinct_MI300X,dtype=fp8_w8a8.json"
+    }
+  ]
+}

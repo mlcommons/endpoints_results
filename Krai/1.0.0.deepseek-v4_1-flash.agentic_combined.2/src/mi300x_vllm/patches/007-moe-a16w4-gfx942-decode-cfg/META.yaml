@@ -1,0 +1,33 @@
+id: 007-moe-a16w4-gfx942-decode-cfg
+date: 2026-10-23
+author: hasith@krai.ai
+kind: tuned-config
+target_component: aiter/ops/triton/moe/moe_op_gemm_a16w4.py get_kernel_config_gluon_gfx942 (wrapper only; kernel file identical to 002)
+what: >-
+  Decode launch configs from the 2026-10-22 MI300X sweep (scripts/sweep_gluon_cfg_20261021.sh, 72 configs x 4 TP8
+  shapes, microbench vs exact oracle): weight loads use the default cache policy instead of .cg for every block_m;
+  gate-up (K=5120) at block_m <= 32 uses BLOCK_K=512 x 8 warps instead of 256 x 4.
+why: >-
+  Sweep winners vs the 002 table: tp8p128_gateup_c32 442 -> 335 us (1.32x), tp8_gateup_c32 623 -> 433 us (1.44x),
+  tp8p128_down_c32 221 -> 180 us (1.23x, cache modifier alone), tp8_down_c32 unchanged (1.04x = noise).
+  CPU AOT compile bm16/bn128/bk512/nw8: 70 VGPRs, 16 KB LDS, 317 VALU/iter, no spills.
+source:
+  aiter_branch: hasith/moe-a16w4-gfx942-cfg @ 66b57dcb3 (base 75331df13 = 002)
+  regen: AITER_WT=<aiter checkout of the branch> PATCH=007-moe-a16w4-gfx942-decode-cfg AITER_REF=66b57dcb3 scripts/regen_patch_002.py --check
+  sweep_results: /mnt/llm_data/krai/mlperf/sweeps/20261021/gluon_cfg_sweep_002 ; kernel_sweep.md "launch-config sweep" section
+baseline_image_digest: sha256:e7d4d8643501172acc5e9a6fcc3739680359613c2904ec977cde9e721e798e82
+microbench:
+  baseline_us: "gateup p128 442 / down p128 221 / gateup p256 623"
+  patched_us: "335 / 180 / 433"
+  parity: sweep rows parity_rel 1.9e-05 (gate-up) / 0 (down) vs exact oracle; same kernel, config only
+fast_bench:
+  run_dir: "/mnt/llm_data/krai/mlperf/runs/fast_tp4x2-c32-007_C32 (TP8 leg: fast_ab007-tp8-c32_C32)"                  # queue: scripts/queue_20261023.sh leg ab007-tp8-c32 (vs sweep-tp8-c32 1794 / 70.4)
+  per_stream_tok_s_delta: ""
+verdict: KEPT                 # 2026-10-23 C32 2xTP4 A/B: per_stream 80.1 -> 82.8, gen 2086 -> 2260 (+8.3 %), client TPS +3.8 %, accept 3.60 -> 3.61 (TP8 leg was flat: 68.6 vs 70.4)
+upstream:
+  fork: https://github.com/ishara0925/aiter   # PR head branches live here
+  pr: "https://github.com/ROCm/aiter/pull/6908"                       # one ROCm/aiter PR: branch hasith/moe-a16w4-gfx942-dequant @ 5bcb1b634 (002+005+007)
+  status: open                 # public since 2026-10-25 00:09 UTC (opened by Krai Ltd.); not merged yet, which §7.2.3 allows ("accessible open PRs")
+notes: >-
+  Keep rule: per-stream >= +2 % at C32 TP8 no-EP, accept_len within +-0.1. The sweep ran at block_m=16 (192 tokens);
+  the bk512/nw8 choice is applied to block_m 32 as well (same per-lane dword count), cache policy to all block_m.

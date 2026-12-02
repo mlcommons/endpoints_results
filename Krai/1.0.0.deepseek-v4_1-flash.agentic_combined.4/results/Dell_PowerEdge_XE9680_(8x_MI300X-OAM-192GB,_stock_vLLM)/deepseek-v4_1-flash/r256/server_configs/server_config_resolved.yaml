@@ -1,0 +1,74 @@
+# vLLM server launch of each replica, parsed from server_cmd.txt (the docker run command serve.sh issues
+# for this point's recorded settings). One value per flag; verify_stock.py checks the vLLM
+# arguments against provenance.txt's 'server args' line, recorded from the running container.
+replicas:
+- replica: 0
+  gpus: 0-3
+  image: vllm/vllm-openai-rocm:nightly-rocm100-5555a2d8f7116b2b4877f66516f4128176cf722a@sha256:e7d4d8643501172acc5e9a6fcc3739680359613c2904ec977cde9e721e798e82
+  env:
+    VLLM_ENGINE_READY_TIMEOUT_S: 3600
+    VLLM_ROCM_USE_AITER: 1
+    VLLM_ROCM_USE_AITER_MOE: 1
+    AITER_TRITON_LOG_LEVEL: ERROR
+    VLLM_USE_BREAKABLE_CUDAGRAPH: 0
+    OMP_NUM_THREADS: 1
+    VLLM_USE_RUST_FRONTEND: 1
+    PYTHONUNBUFFERED: 1
+  docker_args: -d --init --name dsv41-kasun-gpu0-7-r0 --device /dev/kfd --device /dev/dri/card1 --device /dev/dri/renderD128 --device /dev/dri/card9 --device /dev/dri/renderD136 --device /dev/dri/card17 --device /dev/dri/renderD144 --device /dev/dri/card25 --device /dev/dri/renderD152 --group-add video --ipc=host --security-opt seccomp=unconfined --cap-add SYS_PTRACE -p 8101:8000 -v /mnt/llm_data/krai/models/DeepSeek-V4.1-Flash:/models/DeepSeek-V4.1-Flash:ro
+  vllm_args:
+    /models/DeepSeek-V4.1-Flash: true
+    served-model-name: 'deepseek-ai/DeepSeek-V4.1-Flash'
+    host: '0.0.0.0'
+    port: '8000'
+    tensor-parallel-size: '4'
+    engram-config: '{"cpu_offload":true}'
+    language-model-only: true
+    tokenizer-mode: 'deepseek_v41'
+    tool-call-parser: 'deepseek_v41'
+    enable-auto-tool-choice: true
+    reasoning-parser: 'deepseek_v41'
+    moe-backend: 'aiter'
+    gpu-memory-utilization: '0.9'
+    speculative-config: '{"method":"dspark","num_speculative_tokens":5,"draft_sample_method":"probabilistic","rejection_sample_method":"block","enable_adaptive_verification":false}'
+    max-model-len: '1048576'
+    max-num-seqs: '1024'
+    max-cudagraph-capture-size: '1024'
+    max-num-batched-tokens: '8192'
+    no-swa-bounded-replay: true
+    compilation-config: '{"cudagraph_mode":"FULL_DECODE_ONLY"}'
+    disable-uvicorn-access-log: true
+- replica: 1
+  gpus: 4-7
+  image: vllm/vllm-openai-rocm:nightly-rocm100-5555a2d8f7116b2b4877f66516f4128176cf722a@sha256:e7d4d8643501172acc5e9a6fcc3739680359613c2904ec977cde9e721e798e82
+  env:
+    VLLM_ENGINE_READY_TIMEOUT_S: 3600
+    VLLM_ROCM_USE_AITER: 1
+    VLLM_ROCM_USE_AITER_MOE: 1
+    AITER_TRITON_LOG_LEVEL: ERROR
+    VLLM_USE_BREAKABLE_CUDAGRAPH: 0
+    OMP_NUM_THREADS: 1
+    VLLM_USE_RUST_FRONTEND: 1
+    PYTHONUNBUFFERED: 1
+  docker_args: -d --init --name dsv41-kasun-gpu0-7-r1 --device /dev/kfd --device /dev/dri/card33 --device /dev/dri/renderD160 --device /dev/dri/card41 --device /dev/dri/renderD168 --device /dev/dri/card49 --device /dev/dri/renderD176 --device /dev/dri/card57 --device /dev/dri/renderD184 --group-add video --ipc=host --security-opt seccomp=unconfined --cap-add SYS_PTRACE -p 8102:8000 -v /mnt/llm_data/krai/models/DeepSeek-V4.1-Flash:/models/DeepSeek-V4.1-Flash:ro
+  vllm_args:
+    /models/DeepSeek-V4.1-Flash: true
+    served-model-name: 'deepseek-ai/DeepSeek-V4.1-Flash'
+    host: '0.0.0.0'
+    port: '8000'
+    tensor-parallel-size: '4'
+    engram-config: '{"cpu_offload":true}'
+    language-model-only: true
+    tokenizer-mode: 'deepseek_v41'
+    tool-call-parser: 'deepseek_v41'
+    enable-auto-tool-choice: true
+    reasoning-parser: 'deepseek_v41'
+    moe-backend: 'aiter'
+    gpu-memory-utilization: '0.9'
+    speculative-config: '{"method":"dspark","num_speculative_tokens":5,"draft_sample_method":"probabilistic","rejection_sample_method":"block","enable_adaptive_verification":false}'
+    max-model-len: '1048576'
+    max-num-seqs: '1024'
+    max-cudagraph-capture-size: '1024'
+    max-num-batched-tokens: '8192'
+    no-swa-bounded-replay: true
+    compilation-config: '{"cudagraph_mode":"FULL_DECODE_ONLY"}'
+    disable-uvicorn-access-log: true

@@ -1,0 +1,23 @@
+# EXPERIMENT: tp8-engram-offload (SUBMISSION BASELINE)
+# TP8 with Engram CPU offload — recommended default for MI300X.
+# Spills Engram KV-cache tables to host RAM to avoid HBM OOM at TP8.
+# Use this config unless profiling shows HBM headroom > 30 GB per GPU.
+#
+# Branch: exp/tp8-engram-offload
+# Status: BASELINE — use for all submission runs unless a better variant wins
+
+extends: base.yaml
+
+delta:
+  serve_flags:
+    engram-config: '{"cpu_offload":true}'
+    enable-prefix-caching: true
+    async-scheduling: true
+    speculative-config: >-
+      {"method":"dspark",
+       "revision":"dba1be0a40aa45a94ad051997016db3960a90277",
+       "num_speculative_tokens":5,
+       "draft_sample_method":"probabilistic",
+       "rejection_sample_method":"block",
+       "enable_adaptive_verification":false,
+       "disable_eagle_block_drop":true}

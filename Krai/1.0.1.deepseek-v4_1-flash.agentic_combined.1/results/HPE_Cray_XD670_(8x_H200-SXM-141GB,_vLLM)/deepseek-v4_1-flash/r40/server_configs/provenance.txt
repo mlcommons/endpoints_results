@@ -1,0 +1,11 @@
+host: sith2  2026-11-06T10:09:23-06:00
+image: wongcannan/vllm-v0.32.0-patched-nsys-withsrc:v1.0 sha256:c5b45fc7727824acf46af622ae0c01875b06dae8b0e8893b41c9a79b0e24ecd8 ["wongcannan/vllm-v0.32.0-patched-nsys-withsrc@sha256:e554ced380fe37cc4fa9be6f6ffa7a0a8f79f675f0e21f1ecb8e1b095a8e9adf"]
+image: wongcannan/mlperf-endpoints:v1.1 sha256:a036d11620a656febddd995130a70688503dbcffadfa5d255096ad912ed8629a []
+image: nginx:1.27-alpine sha256:6769dc3a703c719c1d2756bda113659be28ae16cf0da58dd5fd823d6b9a050ea []
+No devices were found
+nvidia-smi unavailable
+tokenizer.json: OK
+tokenizer_config.json: OK
+chat_template.jinja: OK
+LICENSE: OK
+c104f840cc67f8b6eec6f759ebc8b2693d585d4a

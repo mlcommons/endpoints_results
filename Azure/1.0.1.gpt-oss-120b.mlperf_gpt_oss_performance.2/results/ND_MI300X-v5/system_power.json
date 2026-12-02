@@ -1,0 +1,39 @@
+{
+  "system_desc_id": "ND MI300X-v5",
+  "cooling": "air",
+  "node_sets": [
+    {
+      "node_set_id": 0,
+      "system_node_ensemble_id": 0,
+      "nodes_provisioned": 1,
+      "power_method": "component_sum",
+      "components": {
+        "cpu": {
+          "model": "Intel(R) Xeon(R) Platinum 8480C",
+          "count_per_node": 2,
+          "tdp_per_unit": {
+            "value_w": 350,
+            "source_type": "mlc_default",
+            "source": "D.2"
+          }
+        },
+        "accelerator": {
+          "model": "AMD Instinct MI300X",
+          "count_per_node": 8,
+          "tdp_per_unit": {
+            "value_w": 750,
+            "source_type": "vendor_spec",
+            "source": "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf"
+          }
+        },
+        "scale_up_network": {
+          "method": "none"
+        }
+      }
+    }
+  ],
+  "scale_out": {
+    "present": false
+  },
+  "notes": "CPU power uses the Appendix D.2 x86 default, not a verified Intel 8480C specification; MLC Estimated Power."
+}

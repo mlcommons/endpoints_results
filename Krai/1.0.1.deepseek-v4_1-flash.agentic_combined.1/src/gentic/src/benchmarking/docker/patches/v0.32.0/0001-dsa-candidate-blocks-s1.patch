@@ -1,0 +1,511 @@
+DSV4.1F S1 indexer kernels (experiments E5 + E18), ported to vLLM v0.32.0.
+
+S1 kernels by @crissmath (Cristian Ramirez Betancourth): the code appended to
+candidate_blocks.py is the one in his nightly overlay
+(/hpelustre/krai/krai_gentic/patches/dsv41f_tp8_kernels/nightly/overlay), unchanged
+except two comment lines naming v0.32.0. v0.32.0's own file is kept as it is
+(lines 1-235). _E18_POLICY = 2, because v0.32.0's _store_candidates_kernel keeps a
+NaN-scored pick (value != -inf), as the nightly's does; v0.30.0's dropped it (policy 1).
+
+Off by default for the top-k and flags: GPL_TOPK_VARIANT=e18, GPL_FLAGS_VARIANT=bounded
+turn them on; GPL_MASK_VARIANT defaults to the loop kernel once applied (orig keeps
+vLLM's). GPL_TOPK_CHECK=1 compares against vLLM's own functions outside graph capture.
+
+--- a/vllm/model_executor/kernels/attention/dsa/candidate_blocks.py
++++ b/vllm/model_executor/kernels/attention/dsa/candidate_blocks.py
+@@ -233,3 +233,495 @@
+         row_repeat,
+         1024,
+     )
++
++
++# ---------------------------------------------------------------------------------------------------------
++# gentic-profiler-lab, experiment E5: write the candidate mask only inside each row's real context.
++# Appended to vLLM v0.32.0 vllm/model_executor/kernels/attention/dsa/candidate_blocks.py. The original kernel
++# writes -inf over the whole logits width (max_model_len columns); the row top-k that follows reads only
++# [row start, row end), so the loop kernel below writes the same values inside that range and leaves the
++# rest untouched. Its grid (rows, SPLIT) does not depend on the context length, so it can be captured in a
++# CUDA graph. GPL_MASK_VARIANT=orig keeps vLLM's kernel; GPL_MASK_SPLIT sets the programs per row (default 8).
++import os as _gpl_os
++
++
++@triton.jit(do_not_specialize=["width", "nblocks"])
++def _mask_candidates_loop_kernel(
++    logits,
++    starts,
++    ends,
++    flags,
++    stride_row,
++    stride_col,
++    stride_start,
++    stride_end,
++    width,
++    nblocks,
++    BLOCK_SIZE: tl.constexpr,
++    HAS_STARTS: tl.constexpr,
++    ROW_REPEAT: tl.constexpr,
++    TILE: tl.constexpr,
++    SPLIT: tl.constexpr,
++):
++    row = tl.program_id(0).to(tl.int64)
++    part = tl.program_id(1)
++    start = tl.load(starts + row // ROW_REPEAT * stride_start) if HAS_STARTS else 0
++    end = tl.minimum(tl.load(ends + row // ROW_REPEAT * stride_end), width)
++    edge = tl.load(flags + row * (nblocks + 1) + nblocks)
++    first = (start // TILE) * TILE
++    for tile_start in range(first + part * TILE, end, SPLIT * TILE):
++        cols = tile_start + tl.arange(0, TILE)
++        valid = (cols >= start) & (cols < end)
++        block = (cols - start) // BLOCK_SIZE
++        keep = tl.load(flags + row * (nblocks + 1) + block, valid, other=0)
++        keep = (keep != 0) | ((cols == width - 1) & (edge != 0))
++        tl.store(logits + row * stride_row + cols * stride_col, -float("inf"), valid & ~keep)
++
++
++class _GplMaskLauncher:
++    """Takes the place of _mask_candidates_kernel[grid](...): same arguments, grid (rows, SPLIT)."""
++
++    def __init__(self, split):
++        self.split = split
++
++    def __getitem__(self, grid):
++        rows = grid[0]
++
++        def launch(*args, **kwargs):
++            return _mask_candidates_loop_kernel[(rows, self.split)](*args, SPLIT=self.split, **kwargs)
++
++        return launch
++
++
++_mask_candidates_kernel_orig = _mask_candidates_kernel
++if _gpl_os.environ.get("GPL_MASK_VARIANT", "loop") == "loop":
++    _mask_candidates_kernel = _GplMaskLauncher(int(_gpl_os.environ.get("GPL_MASK_SPLIT", "8")))
++
++
++# ---------------------------------------------------------------------------------------------------------------------
++# gentic-profiler-lab, experiment E18: the candidate selection and the candidate flags bounded by each row's context,
++# bit-exact with vLLM's. Appended to vLLM v0.32.0 vllm/model_executor/kernels/attention/dsa/candidate_blocks.py after
++# the E5 block (patches/mask_patch_block.py). Measured on H200 by scripts/61_topk_bench.py (job 41194), where the same
++# kernels match torch.topk bit for bit.
++#   GPL_TOPK_VARIANT=orig|e18|e18_sorted  select_candidate_blocks. orig: vLLM's (block scores over the whole logits
++#                                         width, torch.topk over all of them). e18: block scores for the live blocks
++#                                         only, then one Triton radix select per row over them; the same candidates as
++#                                         torch.topk, in index order (the consumers only read the set). e18_sorted:
++#                                         the same buffer as torch.topk, in its order.
++#   GPL_FLAGS_VARIANT=orig|bounded        apply_candidate_mask. bounded: clear only the flags of the blocks inside
++#                                         [start, end) and the edge slot, the only flags a mask kernel reads (vLLM's
++#                                         and E5's both). The mask kernel itself is E5's choice (GPL_MASK_VARIANT).
++#   GPL_TOPK_CHECK=1                      outside CUDA-graph capture, also run the other implementation and count the
++#                                         rows whose candidate set (or buffer, for e18_sorted) or flags inside the
++#                                         context differ. One "GPL_TOPK_CHECK pid=..." line every GPL_TOPK_CHECK_EVERY
++#                                         calls (default 1000). Decode only runs this Python on every step without FULL
++#                                         CUDA graphs: use cudagraph_mode PIECEWISE (the indexer op is a splitting op).
++# All defaults keep vLLM's functions untouched.
++import os as _gpl_os
++
++import torch as _gpl_torch
++
++@triton.jit(do_not_specialize=["width", "nblocks"])
++def _e18_block_scores_kernel(
++    logits,
++    starts,
++    ends,
++    scores,
++    n_scan,
++    stride_row,
++    stride_col,
++    stride_start,
++    stride_end,
++    width,
++    nblocks,
++    BLOCK_SIZE: tl.constexpr,
++    HAS_STARTS: tl.constexpr,
++    ROW_REPEAT: tl.constexpr,
++    TILE: tl.constexpr,
++):
++    """vLLM's _block_scores_kernel for blocks [0, n_scan) only, plus n_scan per row.
++
++    n_scan covers every block the original scores above -inf: the live blocks and the pinned newest one. Blocks past
++    it are -inf in the original; here they are left unwritten and the top-k kernel implies them. The grid
++    (rows, NPROG) and the bounds read on the device keep the launch independent of the context, as a CUDA graph
++    needs.
++    """
++    row = tl.program_id(0).to(tl.int64)
++    part = tl.program_id(1)
++    start = tl.load(starts + row // ROW_REPEAT * stride_start) if HAS_STARTS else 0
++    end = tl.load(ends + row // ROW_REPEAT * stride_end)
++    lim = tl.minimum(end, width)
++    live = tl.where(lim > start, (lim - start + BLOCK_SIZE - 1) // BLOCK_SIZE, 0)
++    pinned = tl.where(end > start, (end - start - 1) // BLOCK_SIZE + 1, 0)
++    n = tl.minimum(tl.maximum(live, pinned), nblocks)
++    if part == 0:
++        tl.store(n_scan + row, n.to(tl.int32))
++    offsets = tl.arange(0, triton.next_power_of_2(BLOCK_SIZE))
++    for tile_id in range(part, tl.cdiv(n, TILE), tl.num_programs(1)):
++        blocks = tile_id * TILE + tl.arange(0, TILE)
++        cols = start + blocks[:, None] * BLOCK_SIZE + offsets[None, :]
++        values = tl.load(
++            logits + row * stride_row + cols * stride_col,
++            (blocks[:, None] < nblocks) & (offsets[None, :] < BLOCK_SIZE) & (cols < end) & (cols < width),
++            other=-float("inf"),
++        )
++        reduced = tl.reduce(values, 1, _max_with_nan)
++        reduced = tl.where((end > start) & (blocks == (end - start - 1) // BLOCK_SIZE), float("inf"), reduced)
++        tl.store(scores + row * nblocks + blocks, reduced, blocks < n)
++
++
++@triton.jit
++def _e18_select_key(v):
++    """torch.topk's radix key (TopKTypeConfig<float>::convert): IEEE order as unsigned ints, every NaN highest."""
++    bits = v.to(tl.uint32, bitcast=True)
++    key = bits ^ tl.where((bits >> 31) != 0, 0xFFFFFFFF, 0x80000000)
++    return tl.where(v != v, 0xFFFFFFFF, key)
++
++
++@triton.jit
++def _e18_record(v, above, idx):
++    """Sort record of one selected entry.
++
++    torch.topk(sorted=True) sorts its k selected entries (k in 129..4096) with a stable CUB radix sort, descending.
++    CUB orders the raw IEEE bits (NaN by payload, so a negative NaN lands last) and ranks -0.0 equal to +0.0; equal
++    keys keep the gather order: entries above the k-th key first, then the k-th ties, each in index order.
++    Bits 63-32: CUB key; bit 31: above the k-th key; bits 20-0: inverted index (nblocks < 2^21).
++    """
++    bits = v.to(tl.uint32, bitcast=True)
++    bits = tl.where(bits == 0x80000000, tl.zeros_like(bits), bits)
++    ckey = bits ^ tl.where((bits >> 31) != 0, 0xFFFFFFFF, 0x80000000)
++    return (ckey.to(tl.uint64) << 32) | (above.to(tl.uint64) << 31) | (0x1FFFFF - idx).to(tl.uint64)
++
++
++@triton.jit
++def _e18_keep(v, POLICY: tl.constexpr):
++    """_store_candidates_kernel's test. 1: vLLM 0.30 (value > -inf, so NaN picks become -1); 2: vLLM main and the
++    NVIDIA fork (value != -inf, NaN picks kept, vLLM PR #57454)."""
++    if POLICY == 1:
++        keep = v > float("-inf")
++    else:
++        keep = v != float("-inf")
++    return keep
++
++
++@triton.jit
++def _e18_store_sorted(rec, src, n, k, dst, vdst, out_stride_col, lanes, OUT_K: tl.constexpr, POLICY: tl.constexpr):
++    idx = (0x1FFFFF - (rec & 0x1FFFFF)).to(tl.int32)
++    sel = lanes < k
++    # Exact score bits from the source (the record folds -0.0 into +0.0); unread tail blocks are -inf.
++    v = tl.load(src + idx, sel & (idx < n), other=float("-inf"))
++    if POLICY == 0:
++        tl.store(dst + lanes * out_stride_col, idx, sel)
++        tl.store(vdst + lanes, v, sel)
++    else:
++        tl.store(dst + lanes * out_stride_col, tl.where(sel & _e18_keep(v, POLICY), idx, -1), lanes < OUT_K)
++
++
++@triton.jit(do_not_specialize=["nblocks", "k"])
++def _e18_topk_kernel(
++    scores,
++    n_scan,
++    out,
++    out_stride_row,
++    out_stride_col,
++    values,
++    scratch,
++    nblocks,
++    k,
++    OUT_K: tl.constexpr,
++    KPAD: tl.constexpr,
++    CHUNK: tl.constexpr,
++    SORTED: tl.constexpr,
++    POLICY: tl.constexpr,
++):
++    """One row of ``top = scores.topk(k)`` (+ ``_store_candidates_kernel``) that reads only the first n_scan scores.
++
++    Scores past n_scan are -inf by construction; they enter the selection as n_tail implied keys and, when picked,
++    as indices n_scan, n_scan + 1, ... (torch keeps the first-seen ties). POLICY 0 writes torch.topk's raw output
++    (indices and values; SORTED only); 1 and 2 write candidates with vLLM 0.30's or main's store test. Without
++    SORTED the candidates come out in gather order: the same set as torch, not the same order.
++    """
++    row = tl.program_id(0).to(tl.int64)
++    src = scores + row * nblocks
++    n = tl.load(n_scan + row)
++    n_tail = nblocks - n
++    lanes = tl.arange(0, KPAD)
++    dst = out + row * out_stride_row
++    vdst = values + row * OUT_K
++    if n <= k:
++        # Every live block is picked and the tail fills the rest in index order: no select pass at all. This is the
++        # whole job below 16K tokens of context (2,048 blocks of 8). Names here differ from the other branch's on
++        # purpose: Triton merges same-named values of the two branches and needs their types to match.
++        v_all = tl.load(src + lanes, lanes < n, other=float("-inf"))
++        if SORTED:
++            key_all = _e18_select_key(v_all)
++            # The k-th key: -inf (a tail block) when n < k, else the smallest live key.
++            kth = tl.where(n < k, 0x007FFFFF, tl.min(tl.where(lanes < n, key_all, 0xFFFFFFFF), 0))
++            rec_all = _e18_record(v_all, (key_all > kth) & (lanes < n), lanes)
++            rec_all = tl.where(lanes < k, rec_all, 0)
++            rec_all = tl.sort(rec_all, descending=True)
++            _e18_store_sorted(rec_all, src, n, k, dst, vdst, out_stride_col, lanes, OUT_K, POLICY)
++        else:
++            keep_all = (lanes < n) & _e18_keep(v_all, POLICY)
++            tl.store(dst + lanes * out_stride_col, tl.where(keep_all, lanes, -1), lanes < OUT_K)
++    else:
++        # Radix select over the live blocks, 8 bits per pass from the top: find the k-th largest key (prefix) and
++        # how many of its ties to keep (remaining).
++        bins = tl.arange(0, 512)
++        remaining = k
++        prefix = (n * 0).to(tl.uint32)
++        for p in tl.static_range(4):
++            hist = tl.zeros((512,), dtype=tl.int32)
++            for c0 in range(0, n, CHUNK):
++                cols = c0 + tl.arange(0, CHUNK)
++                inb = cols < n
++                key = _e18_select_key(tl.load(src + cols, inb, other=0.0))
++                ok = inb
++                if p > 0:
++                    ok = ok & ((key >> (32 - 8 * p)) == (prefix >> (32 - 8 * p)))
++                digit = ((key >> (24 - 8 * p)) & 0xFF).to(tl.int32)
++                # 256 is a spare bin for the lanes that do not count.
++                hist += tl.histogram(tl.where(ok, digit, 256), 512)
++            # The n_tail unread blocks: key 0x007FFFFF (-inf), counted if it shares the prefix chosen so far.
++            tail_digit = (0x007FFFFF >> (24 - 8 * p)) & 0xFF
++            if p == 0:
++                hist += tl.where(bins == tail_digit, n_tail, 0)
++            else:
++                tail_in = (prefix >> (32 - 8 * p)) == (0x007FFFFF >> (32 - 8 * p))
++                hist += tl.where((bins == tail_digit) & tail_in, n_tail, 0)
++            h = tl.where(bins < 256, hist, 0)
++            at_least = tl.sum(h, 0) - tl.cumsum(h, 0) + h  # keys whose digit is >= the bin
++            d = tl.max(tl.where(at_least >= remaining, bins, -1), 0)
++            remaining -= tl.sum(tl.where(bins > d, h, 0), 0)
++            prefix = prefix | (d.to(tl.uint32) << (24 - 8 * p))
++        # Gather in torch's order: keys above the k-th key, then the first `remaining` ties, each in index order.
++        n_above = k - remaining
++        base_above = n * 0
++        base_tie = n * 0
++        for c0 in range(0, n, CHUNK):
++            cols = c0 + tl.arange(0, CHUNK)
++            inb = cols < n
++            v = tl.load(src + cols, inb, other=0.0)
++            key = _e18_select_key(v)
++            is_above = inb & (key > prefix)
++            is_tie = inb & (key == prefix)
++            ia = is_above.to(tl.int32)
++            it = is_tie.to(tl.int32)
++            r_above = base_above + tl.cumsum(ia, 0) - ia
++            r_tie = base_tie + tl.cumsum(it, 0) - it
++            take = is_above | (is_tie & (r_tie < remaining))
++            slot = tl.where(is_above, r_above, n_above + r_tie)
++            if SORTED:
++                rec = _e18_record(v, is_above, cols)
++                tl.store(scratch + row * KPAD + slot, rec.to(tl.int64, bitcast=True), take)
++            else:
++                tl.store(dst + slot * out_stride_col, tl.where(_e18_keep(v, POLICY), cols, -1), take)
++            base_above += tl.sum(ia, 0)
++            base_tie += tl.sum(it, 0)
++        filled = n_above + tl.minimum(base_tie, remaining)
++        if SORTED:
++            # The sort reads records other threads wrote.
++            tl.debug_barrier()
++            rec = tl.load(scratch + row * KPAD + lanes, lanes < filled, other=0).to(tl.uint64, bitcast=True)
++            # Picks past the live blocks (only when the k-th key is -inf): the tail, in index order after the live.
++            tail = (tl.full((KPAD,), 0x007FFFFF, tl.uint64) << 32) | (0x1FFFFF - (n + lanes - filled)).to(tl.uint64)
++            rec = tl.where((lanes >= filled) & (lanes < k), tail, rec)
++            rec = tl.sort(rec, descending=True)
++            _e18_store_sorted(rec, src, n, k, dst, vdst, out_stride_col, lanes, OUT_K, POLICY)
++        else:
++            # Tail picks are -inf, so -1; so is everything past k.
++            tl.store(dst + lanes * out_stride_col, -1, (lanes >= filled) & (lanes < OUT_K))
++
++
++@triton.jit(do_not_specialize=["width", "nblocks"])
++def _e18_candidate_flags_kernel(
++    candidates,
++    starts,
++    ends,
++    flags,
++    stride_row,
++    stride_col,
++    stride_start,
++    stride_end,
++    width,
++    nblocks,
++    BLOCK_SIZE: tl.constexpr,
++    K: tl.constexpr,
++    HAS_STARTS: tl.constexpr,
++    ROW_REPEAT: tl.constexpr,
++):
++    """vLLM's _candidate_flags_kernel clearing only the flags a mask kernel reads: blocks inside [start, end) and
++    the edge slot. Both mask kernels (vLLM's and E5's) load a block's flag only for columns inside [start, end)."""
++    row = tl.program_id(0).to(tl.int64)
++    start = tl.load(starts + row // ROW_REPEAT * stride_start) if HAS_STARTS else 0
++    end = tl.load(ends + row // ROW_REPEAT * stride_end)
++    lim = tl.minimum(end, width)
++    live = tl.where(lim > start, (lim - start + BLOCK_SIZE - 1) // BLOCK_SIZE, 0)
++    base = flags + row * (nblocks + 1)
++    offsets = tl.arange(0, 1024)
++    for t0 in range(0, live, 1024):
++        slots = t0 + offsets
++        tl.store(base + slots, 0, slots < live)
++    tl.store(base + nblocks, 0)
++    cols = tl.arange(0, triton.next_power_of_2(K))
++    block = tl.load(candidates + row * stride_row + cols * stride_col, cols < K, other=-1).to(tl.int64)
++    block = tl.where(start + block * BLOCK_SIZE >= width, nblocks, block)
++    tl.debug_barrier()
++    tl.store(base + block, 1, (cols < K) & (block >= 0))
++
++
++# This vLLM's _store_candidates_kernel keeps a pick unless its score is -inf: a NaN-scored pick stays.
++_E18_POLICY = 2
++_GPL_TOPK_VARIANT = _gpl_os.environ.get("GPL_TOPK_VARIANT", "orig")
++_GPL_FLAGS_VARIANT = _gpl_os.environ.get("GPL_FLAGS_VARIANT", "orig")
++_GPL_TOPK_CHECK = _gpl_os.environ.get("GPL_TOPK_CHECK", "0") == "1"
++_GPL_TOPK_CHECK_EVERY = int(_gpl_os.environ.get("GPL_TOPK_CHECK_EVERY", "1000"))
++if _GPL_TOPK_VARIANT not in ("orig", "e18", "e18_sorted"):
++    raise ValueError(f"GPL_TOPK_VARIANT must be orig, e18 or e18_sorted, not {_GPL_TOPK_VARIANT!r}")
++if _GPL_FLAGS_VARIANT not in ("orig", "bounded"):
++    raise ValueError(f"GPL_FLAGS_VARIANT must be orig or bounded, not {_GPL_FLAGS_VARIANT!r}")
++
++_select_candidate_blocks_orig = select_candidate_blocks
++_apply_candidate_mask_orig = apply_candidate_mask
++
++
++def _e18_select_candidate_blocks(logits, row_ks, row_ke, topk_blocks, block_size, out, row_repeat=1, sorted_=False):
++    """select_candidate_blocks bounded by each row's context. Shapes the kernels do not cover fall back to vLLM's."""
++    rows, width = logits.shape
++    if not rows:
++        return
++    if not width:
++        out.fill_(-1)
++        return
++    nblocks = triton.cdiv(width, block_size)
++    k = min(topk_blocks, nblocks)
++    kpad = triton.next_power_of_2(out.shape[1])
++    if nblocks >= (1 << 21) or kpad > 4096 or out.shape[1] < k or (sorted_ and k <= 128):
++        _select_candidate_blocks_orig(logits, row_ks, row_ke, topk_blocks, block_size, out, row_repeat)
++        return
++    scores = logits.new_empty((rows, nblocks))
++    n_scan = _gpl_torch.empty(rows, dtype=_gpl_torch.int32, device=logits.device)
++    _e18_block_scores_kernel[(rows, 32)](
++        logits, row_ks, row_ke, scores, n_scan, *logits.stride(),
++        row_ks.stride(0) if row_ks is not None else 0, row_ke.stride(0), width, nblocks,
++        BLOCK_SIZE=block_size, HAS_STARTS=row_ks is not None, ROW_REPEAT=row_repeat, TILE=128,
++    )
++    scratch = _gpl_torch.empty((rows, kpad), dtype=_gpl_torch.int64, device=logits.device) if sorted_ else out
++    _e18_topk_kernel[(rows,)](
++        scores, n_scan, out, *out.stride(), scores, scratch, nblocks, k,
++        OUT_K=out.shape[1], KPAD=kpad, CHUNK=4096, SORTED=sorted_, POLICY=_E18_POLICY, num_warps=8,
++    )
++
++
++def _e18_flags(candidate_blocks, row_ks, row_ke, flags, width, nblocks, block_size, row_repeat, bounded):
++    start_stride = row_ks.stride(0) if row_ks is not None else 0
++    if bounded:
++        _e18_candidate_flags_kernel[(flags.shape[0],)](
++            candidate_blocks, row_ks, row_ke, flags, *candidate_blocks.stride(), start_stride, row_ke.stride(0),
++            width, nblocks, BLOCK_SIZE=block_size, K=candidate_blocks.shape[1], HAS_STARTS=row_ks is not None,
++            ROW_REPEAT=row_repeat,
++        )
++    else:
++        _candidate_flags_kernel[(flags.shape[0],)](
++            candidate_blocks, row_ks, flags, *candidate_blocks.stride(), start_stride, width, nblocks,
++            block_size, candidate_blocks.shape[1], row_ks is not None, row_repeat,
++        )
++
++
++_gpl_check_counts = {"select_calls": 0, "select_diff_calls": 0, "select_diff_rows": 0,
++                     "flags_calls": 0, "flags_diff_calls": 0, "flags_diff_rows": 0, "capture_skips": 0}
++
++
++def _gpl_check_report(force=False):
++    calls = _gpl_check_counts["select_calls"] + _gpl_check_counts["flags_calls"]
++    if force or (calls and calls % _GPL_TOPK_CHECK_EVERY == 0):
++        print("GPL_TOPK_CHECK pid=%d variant=%s flags=%s %s" % (
++            _gpl_os.getpid(), _GPL_TOPK_VARIANT, _GPL_FLAGS_VARIANT,
++            " ".join(f"{key}={value}" for key, value in _gpl_check_counts.items())), flush=True)
++
++
++def _gpl_check_first(what, **info):
++    """Print the first difference of each kind once, with the shapes needed to reproduce it."""
++    key = what + "_first"
++    if key not in _gpl_check_counts:
++        _gpl_check_counts[key] = 1
++        print("GPL_TOPK_CHECK first %s difference: %s" % (what, info), flush=True)
++
++
++def _gpl_capturing(t):
++    return t.is_cuda and _gpl_torch.cuda.is_current_stream_capturing()
++
++
++def _gpl_live_blocks(rows, row_ks, row_ke, row_repeat, width, block_size):
++    idx = _gpl_torch.arange(rows, device=row_ke.device) // row_repeat
++    end = row_ke[idx].long()
++    start = row_ks[idx].long() if row_ks is not None else _gpl_torch.zeros_like(end)
++    lim = _gpl_torch.clamp(end, max=width)
++    return _gpl_torch.where(lim > start, (lim - start + block_size - 1) // block_size, _gpl_torch.zeros_like(end))
++
++
++def _gpl_select_candidate_blocks(logits, row_ks, row_ke, topk_blocks, block_size, out, row_repeat=1):
++    if _GPL_TOPK_VARIANT == "orig":
++        _select_candidate_blocks_orig(logits, row_ks, row_ke, topk_blocks, block_size, out, row_repeat)
++    else:
++        _e18_select_candidate_blocks(logits, row_ks, row_ke, topk_blocks, block_size, out, row_repeat,
++                                     sorted_=_GPL_TOPK_VARIANT == "e18_sorted")
++    if not _GPL_TOPK_CHECK or not logits.shape[0] or not logits.shape[1]:
++        return
++    if _gpl_capturing(logits):
++        _gpl_check_counts["capture_skips"] += 1
++        return
++    other = _gpl_torch.empty_like(out)
++    if _GPL_TOPK_VARIANT == "orig":
++        _e18_select_candidate_blocks(logits, row_ks, row_ke, topk_blocks, block_size, other, row_repeat)
++    else:
++        _select_candidate_blocks_orig(logits, row_ks, row_ke, topk_blocks, block_size, other, row_repeat)
++    if _GPL_TOPK_VARIANT == "e18_sorted":
++        bad = (out != other).any(dim=1)
++    else:
++        bad = (_gpl_torch.sort(out, dim=1).values != _gpl_torch.sort(other, dim=1).values).any(dim=1)
++    n_bad = int(bad.sum().item())
++    _gpl_check_counts["select_calls"] += 1
++    if n_bad:
++        _gpl_check_counts["select_diff_calls"] += 1
++        _gpl_check_counts["select_diff_rows"] += n_bad
++        _gpl_check_first("select", rows=logits.shape[0], width=logits.shape[1], starts=row_ks is not None,
++                         row_repeat=row_repeat, bad_rows=n_bad, max_end=int(row_ke.max().item()))
++    _gpl_check_report()
++
++
++def _gpl_apply_candidate_mask(logits, row_ks, row_ke, candidate_blocks, block_size, row_repeat=1):
++    rows, width = logits.shape
++    if not rows or not width:
++        return
++    nblocks = triton.cdiv(width, block_size)
++    bounded = _GPL_FLAGS_VARIANT == "bounded"
++    flags = _gpl_torch.empty((rows, nblocks + 1), device=logits.device, dtype=_gpl_torch.uint8)
++    _e18_flags(candidate_blocks, row_ks, row_ke, flags, width, nblocks, block_size, row_repeat, bounded)
++    if _GPL_TOPK_CHECK:
++        if _gpl_capturing(logits):
++            _gpl_check_counts["capture_skips"] += 1
++        else:
++            other = _gpl_torch.empty_like(flags)
++            _e18_flags(candidate_blocks, row_ks, row_ke, other, width, nblocks, block_size, row_repeat, not bounded)
++            live = _gpl_live_blocks(rows, row_ks, row_ke, row_repeat, width, block_size)
++            cols = _gpl_torch.arange(nblocks + 1, device=flags.device)[None, :]
++            read = (cols < live[:, None]) | (cols == nblocks)
++            n_bad = int(((flags != other) & read).any(dim=1).sum().item())
++            _gpl_check_counts["flags_calls"] += 1
++            if n_bad:
++                _gpl_check_counts["flags_diff_calls"] += 1
++                _gpl_check_counts["flags_diff_rows"] += n_bad
++                _gpl_check_first("flags", rows=rows, width=width, starts=row_ks is not None, bad_rows=n_bad)
++            _gpl_check_report()
++    start_stride = row_ks.stride(0) if row_ks is not None else 0
++    _mask_candidates_kernel[(rows, triton.cdiv(width, 1024))](
++        logits, row_ks, row_ke, flags, *logits.stride(), start_stride, row_ke.stride(0), width, nblocks,
++        block_size, row_ks is not None, row_repeat, 1024,
++    )
++
++
++if _GPL_TOPK_VARIANT != "orig" or _GPL_TOPK_CHECK:
++    select_candidate_blocks = _gpl_select_candidate_blocks
++if _GPL_FLAGS_VARIANT != "orig" or _GPL_TOPK_CHECK:
++    apply_candidate_mask = _gpl_apply_candidate_mask

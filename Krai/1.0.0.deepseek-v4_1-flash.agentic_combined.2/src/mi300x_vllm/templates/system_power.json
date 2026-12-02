@@ -1,0 +1,39 @@
+{
+  "system_desc_id": "Dell_PowerEdge_XE9680_(8x_MI300X-OAM-192GB,_vLLM_+_Krai_MoE_kernels)",
+  "cooling": "air",
+  "node_sets": [
+    {
+      "node_set_id": 0,
+      "system_node_ensemble_id": 0,
+      "nodes_provisioned": 1,
+      "power_method": "component_sum",
+      "components": {
+        "cpu": {
+          "model": "Intel(R) Xeon(R) Platinum 8460Y+",
+          "count_per_node": 2,
+          "tdp_per_unit": {
+            "value_w": 300,
+            "source_type": "vendor_spec",
+            "source": "https://www.intel.com/content/www/us/en/products/sku/231733/intel-xeon-platinum-8460y-processor-105m-cache-2-00-ghz/specifications.html"
+          }
+        },
+        "accelerator": {
+          "model": "AMD Instinct MI300X OAM",
+          "count_per_node": 8,
+          "tdp_per_unit": {
+            "value_w": 750,
+            "source_type": "vendor_spec",
+            "source": "https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html"
+          }
+        },
+        "scale_up_network": {
+          "method": "none",
+          "notes": "8 GPUs fully connected via Infinity Fabric (xGMI) links on the OAM baseboard; no scale-up switch. Link power is within the accelerator TDP."
+        }
+      }
+    }
+  ],
+  "scale_out": {
+    "present": false
+  }
+}

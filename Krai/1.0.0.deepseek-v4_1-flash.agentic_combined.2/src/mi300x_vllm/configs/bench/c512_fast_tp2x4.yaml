@@ -1,0 +1,50 @@
+# FAST iteration config — NOT submission-valid.
+# 64 trajectories (submission needs 613×k) and stop-on-first-complete so a C32 run
+# ends in ~25 min instead of ~4 h. Sampling params are identical to the submission config.
+# scripts/fast_bench.sh substitutes target_concurrency when -c is given.
+
+name: "dsv41f-mi300x-fast-C32"
+version: "1.0"
+type: "online"
+
+model_params:
+  name: "deepseek-ai/DeepSeek-V4.1-Flash"
+  # Pinned local tokenizer (see PROVENANCE.md in that dir). Avoids per-run HF Hub fetches.
+  tokenizer_name: "/tokenizer"
+  temperature: 1.0
+  top_k: 0
+  top_p: 0.95
+  max_new_tokens: 8192
+  streaming: "on"
+  chat_template_kwargs:
+    thinking: true
+    reasoning_effort: max
+
+datasets:
+  - name: agentic_combined
+    type: performance
+    path: /data/dataset.jsonl
+    accuracy_config:
+      eval_method: agentic_inference_inline
+    agentic_inference:
+      enable_salt: true
+      inject_tool_delay: true
+      num_trajectories_to_issue: 1024
+      stop_issuing_on_first_user_complete: true
+
+settings:
+  load_pattern:
+    type: agentic_inference
+    target_concurrency: 32
+  client:
+    warmup_connections: 0
+    max_idle_time: 0.5
+    worker_initialization_timeout: 600.0
+    log_level: DEBUG
+
+endpoint_config:
+  endpoints:
+    - "http://localhost:9000"
+  api_type: openai
+
+report_dir: /results

@@ -1,0 +1,458 @@
+(MainProcess pid=7) INFO 10-21 19:26:27 [api_utils.py:347] 
+(MainProcess pid=7) INFO 10-21 19:26:27 [api_utils.py:347]        █     █     █▄   ▄█
+(MainProcess pid=7) INFO 10-21 19:26:27 [api_utils.py:347]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.31.1rc1.dev376+g5555a2d8f
+(MainProcess pid=7) INFO 10-21 19:26:27 [api_utils.py:347]   █▄█▀ █     █     █     █  model   /models/DeepSeek-V4.1-Flash
+(MainProcess pid=7) INFO 10-21 19:26:27 [api_utils.py:347]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(MainProcess pid=7) INFO 10-21 19:26:27 [api_utils.py:347] 
+(MainProcess pid=7) INFO 10-21 19:26:27 [api_utils.py:286] non-default args: {'model_tag': '/models/DeepSeek-V4.1-Flash', 'api_server_count': 1, 'enable_auto_tool_choice': True, 'tool_call_parser': 'deepseek_v41', 'host': '0.0.0.0', 'disable_uvicorn_access_log': True, 'model': '/models/DeepSeek-V4.1-Flash', 'tokenizer_mode': 'deepseek_v41', 'max_model_len': 1048576, 'served_model_name': ['deepseek-ai/DeepSeek-V4.1-Flash'], 'reasoning_parser': 'deepseek_v41', 'tensor_parallel_size': 4, 'gpu_memory_utilization': 0.9, 'swa_bounded_replay': False, 'language_model_only': True, 'max_num_batched_tokens': 8192, 'max_num_seqs': 1024, 'max_cudagraph_capture_size': 1024, 'moe_backend': 'aiter', 'speculative_config': {'method': 'dspark', 'num_speculative_tokens': 5, 'draft_sample_method': 'probabilistic', 'rejection_sample_method': 'block', 'enable_adaptive_verification': False}, 'compilation_config': {'mode': None, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': [], 'ir_enable_torch_wrap': None, 'splitting_ops': None, 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': None, 'compile_ranges_endpoints': None, 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_DECODE_ONLY: (2, 0)>, 'cudagraph_num_of_warmups': 0, 'cudagraph_capture_sizes': None, 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': None, 'pass_config': {}, 'max_cudagraph_capture_size': None, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': None, 'static_all_moe_layers': []}, 'engram_config': EngramConfig(cpu_offload=True, embedding_across_dp=False, dp_shared_memory=None, use_thp=False)}
+(MainProcess pid=7) INFO 10-21 19:26:27 [config.py:907] Detected quantization_config.scale_fmt=ue8m0; enabling UE8M0 for DeepGEMM.
+(MainProcess pid=7) INFO 10-21 19:26:38 [model.py:733] Resolved architecture: DeepseekV41ForCausalLM
+(MainProcess pid=7) INFO 10-21 19:26:38 [model.py:2152] Using max model len 1048576
+[aiter] import [module_aiter_core] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_aiter_core.so
+(MainProcess pid=7) INFO 10-21 19:26:40 [model.py:951] All limits of multimodal modalities supported by the model are set to 0, running in text-only mode.
+(MainProcess pid=7) INFO 10-21 19:26:40 [model.py:1008] Disabled mm_prefix attention mode because multimodal inputs are configuration-disabled. Attention backends without mm_prefix support may now be selected.
+(MainProcess pid=7) INFO 10-21 19:26:40 [model.py:733] Resolved architecture: DeepseekV41ForCausalLM
+(MainProcess pid=7) INFO 10-21 19:26:40 [model.py:2152] Using max model len 1048576
+(MainProcess pid=7) INFO 10-21 19:26:51 [scheduler.py:307] Chunked prefill is enabled with max_num_batched_tokens=8192.
+(MainProcess pid=7) INFO 10-21 19:26:51 [vllm.py:1412] Resolved Engram configuration: EngramConfig(cpu_offload=True, embedding_across_dp=False, dp_shared_memory=False, use_thp=False)
+(MainProcess pid=7) INFO 10-21 19:26:51 [kernel.py:473] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['aiter', 'native'], fused_add_rms_norm=['aiter', 'native'], gelu_and_mul_sparse=['native'])
+(MainProcess pid=7) INFO 10-21 19:26:51 [compilation.py:317] Enabled custom fusions: norm_quant, act_quant, allreduce_rms, mla_dual_rms_norm
+(MainProcess pid=7) INFO 10-21 19:26:51 [utils.py:372] Launching Rust frontend: /usr/local/lib/python3.12/dist-packages/vllm/vllm-rs frontend --listen-fd 3 --input-listener-fd 6 --output-listener-fd 7 --engine-start-index 0 --engine-count 1 --data-parallel-size 1 --args-json {"compilation_config": {"backend": "inductor", "cache_dir": "", "compilation_time": 0.0, "compile_cache_save_format": "binary", "compile_mm_encoder": false, "compile_ranges_endpoints": null, "compile_sizes": null, "cudagraph_capture_sizes": null, "cudagraph_copy_inputs": false, "cudagraph_decoder_replay": true, "cudagraph_mm_encoder": false, "cudagraph_mode": "<CUDAGraphMode.FULL_DECODE_ONLY: (2, 0)>", "cudagraph_num_of_warmups": 0, "cudagraph_specialize_lora": true, "custom_ops": [], "debug_dump_path": null, "decoder_replay_cudagraph_capture_sizes": [], "decoder_replay_trim_threshold": 768, "disabled_custom_ops": {}, "dynamic_shapes_config": {"assume_32_bit_indexing": false, "evaluate_guards": false, "type": "backed"}, "enabled_custom_ops": {}, "encoder_compilation_time": 0.0, "encoder_cudagraph_max_frames_per_batch": null, "encoder_cudagraph_max_vision_items_per_batch": 0, "encoder_cudagraph_token_budgets": [], "fast_moe_cold_start": null, "inductor_compile_config": {"benchmark_combo_kernel": true, "combo_kernels": true, "enable_auto_functionalized_v2": false}, "inductor_passes": {}, "ir_enable_torch_wrap": null, "local_cache_dir": null, "max_cudagraph_capture_size": null, "mode": null, "pass_config": {"eliminate_noops": true, "enable_qk_norm_rope_fusion": null, "fi_allreduce_fusion_max_size_mb": null, "fuse_act_padding": null, "fuse_act_quant": null, "fuse_allreduce_rms": null, "fuse_attn_quant": null, "fuse_mla_dual_rms_norm": null, "fuse_norm_quant": null, "fuse_qk_norm_rope_kvcache": null, "fuse_rope_kvcache": null, "fuse_rope_kvcache_cat_mla": null, "rope_kvcache_fusion_max_token_num": 256}, "splitting_ops": null, "static_all_moe_layers": [], "static_forward_context": {}, "traced_files": "set()", "use_inductor_graph_partition": null}, "disable_uvicorn_access_log": true, "enable_auto_tool_choice": true, "engine_ready_timeout_secs": 3600, "engram_config": {"cpu_offload": true, "dp_shared_memory": false, "embedding_across_dp": false, "use_thp": false}, "gpu_memory_utilization": 0.9, "host": "0.0.0.0", "http_timeout_keep_alive": 5, "language_model_only": true, "max_cudagraph_capture_size": 1024, "max_model_len": 1048576, "max_num_batched_tokens": 8192, "max_num_seqs": 1024, "model": "/models/DeepSeek-V4.1-Flash", "model_tag": "/models/DeepSeek-V4.1-Flash", "moe_backend": "aiter", "reasoning_parser": "deepseek_v41", "served_model_name": ["deepseek-ai/DeepSeek-V4.1-Flash"], "speculative_config": {"draft_sample_method": "probabilistic", "enable_adaptive_verification": false, "method": "dspark", "num_speculative_tokens": 5, "rejection_sample_method": "block"}, "structured_outputs_config": {"backend": "auto", "disable_additional_properties": false, "disable_any_whitespace": false, "enable_in_reasoning": false, "reasoning_parser": "deepseek_v41", "reasoning_parser_plugin": ""}, "swa_bounded_replay": false, "tensor_parallel_size": 4, "tokenizer_mode": "deepseek_v41", "tool_call_parser": "deepseek_v41"}
+[0;36m(RustFrontend pid=97)[0m [33mWARNING[0m [90m10-21 19:26:51[0m [90m[unsupported.rs:67][0m argument 'structured_outputs_config' currently has no effect in Rust frontend, ignoring
+[0;36m(RustFrontend pid=97)[0m [33mWARNING[0m [90m10-21 19:26:51[0m [90m[unsupported.rs:67][0m argument 'enable_auto_tool_choice' currently has no effect in Rust frontend, ignoring
+[0;36m(RustFrontend pid=97)[0m [33mWARNING[0m [90m10-21 19:26:51[0m [90m[unsupported.rs:67][0m argument 'disable_uvicorn_access_log' currently has no effect in Rust frontend, ignoring
+[0;36m(RustFrontend pid=97)[0m [32mINFO[0m [90m10-21 19:26:51[0m [90m[cmd/src/main.rs:38][0m capping tokio worker threads, set TOKIO_WORKER_THREADS to override [3mavailable_parallelism[0m[2m=[0m160 [3mcapped_worker_threads[0m[2m=[0m32
+[0;36m(RustFrontend pid=97)[0m [32mINFO[0m [90m10-21 19:26:51[0m [90m[hf.rs:227][0m loading tokenizer with fastokens [3mpath[0m[2m=[0m/models/DeepSeek-V4.1-Flash/tokenizer.json
+[0;36m(RustFrontend pid=97)[0m [32mINFO[0m [90m10-21 19:26:51[0m [90m[hf/mod.rs:72][0m loaded text backend with Hugging Face model files [3mmodel_id[0m[2m=[0m"/models/DeepSeek-V4.1-Flash"
+[0;36m(RustFrontend pid=97)[0m [32mINFO[0m [90m10-21 19:26:51[0m [90m[hf.rs:103][0m loaded chat backend with Hugging Face model files [3mmodel_id[0m[2m=[0m"/models/DeepSeek-V4.1-Flash" [3mmodel_type[0m[2m=[0m"deepseek_v41" [3mrenderer[0m[2m=[0mdeepseek_v41
+[0;36m(RustFrontend pid=97)[0m [32mINFO[0m [90m10-21 19:26:51[0m [90m[server/src/lib.rs:109][0m resolved coordinator mode [3mengine_count[0m[2m=[0m1 [3mmodel_is_moe[0m[2m=[0mtrue [3mcoordinator_mode[0m[2m=[0mNone
+[aiter] import [module_aiter_core] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_aiter_core.so
+(EngineCore pid=96) INFO 10-21 19:26:59 [core.py:133] Initializing a V1 LLM engine (v0.31.1rc1.dev376+g5555a2d8f) with config: model='/models/DeepSeek-V4.1-Flash', speculative_config=SpeculativeConfig(method='dspark', model='/models/DeepSeek-V4.1-Flash', num_spec_tokens=5), tokenizer='/models/DeepSeek-V4.1-Flash', skip_tokenizer_init=False, tokenizer_mode=deepseek_v41, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=1048576, download_dir=None, load_format=auto, tensor_parallel_size=4, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=deepseek_v4_fp8, quantization_config=None, enforce_eager=False, aux_output_config=AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None), kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='deepseek_v41', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, per_request_spec_decode_metrics='none', kv_cache_metrics=False, kv_cache_metrics_sample=0.01, custom_histogram_buckets=None, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=deepseek-ai/DeepSeek-V4.1-Flash, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['+quant_fp8', '+quant_fp8', '+grouped_topk', '+sparse_attn_indexer', 'none', '+quant_fp8'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::qwen4_exp_ple_short_conv', 'vllm::qwen4_exp_qsa_with_output', 'vllm::qwen4_exp_qsa_prepare_with_output', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': [], 'compile_ranges_endpoints': [6553, 8192], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_DECODE_ONLY: (2, 0)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256, 272, 288, 304, 320, 336, 352, 368, 384, 400, 416, 432, 448, 464, 480, 496, 512, 528, 544, 560, 576, 592, 608, 624, 640, 656, 672, 688, 704, 720, 736, 752, 768, 784, 800, 816, 832, 848, 864, 880, 896, 912, 928, 944, 960, 976, 992, 1008, 1024], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': True, 'fuse_act_quant': True, 'fuse_attn_quant': False, 'fuse_allreduce_rms': True, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_mla_dual_rms_norm': True, 'fuse_rope_kvcache': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 1024, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['aiter', 'native'], fused_add_rms_norm=['aiter', 'native'], gelu_and_mul_sparse=['native']), enable_flashinfer_autotune=True, enable_rocm_segmented_attn_autotune=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, monokernel=False, moe_backend='aiter', sparse_indexer_topk_backend='auto', linear_backend='auto', linear_backend_per_quant=None)
+(EngineCore pid=96) INFO 10-21 19:26:59 [multiproc_executor.py:153] DP group leader: node_rank=0, node_rank_within_dp=0, master_addr=127.0.0.1, mq_connect_ip=172.17.0.5 (local), world_size=4, local_world_size=4
+[aiter] import [module_aiter_core] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_aiter_core.so
+[aiter] import [module_aiter_core] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_aiter_core.so
+[aiter] import [module_aiter_core] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_aiter_core.so
+[aiter] import [module_aiter_core] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_aiter_core.so
+(Worker pid=162) INFO 10-21 19:27:09 [parallel_state.py:1906] world_size=4 rank=3 local_rank=3 distributed_init_method=tcp://127.0.0.1:57475 backend=nccl
+(Worker pid=159) INFO 10-21 19:27:09 [parallel_state.py:1906] world_size=4 rank=0 local_rank=0 distributed_init_method=tcp://127.0.0.1:57475 backend=nccl
+(Worker pid=161) INFO 10-21 19:27:09 [parallel_state.py:1906] world_size=4 rank=2 local_rank=2 distributed_init_method=tcp://127.0.0.1:57475 backend=nccl
+(Worker pid=160) INFO 10-21 19:27:09 [parallel_state.py:1906] world_size=4 rank=1 local_rank=1 distributed_init_method=tcp://127.0.0.1:57475 backend=nccl
+(Worker pid=159) INFO 10-21 19:27:09 [pynccl.py:148] vLLM is using nccl==2.30.4
+W1021 19:27:10.369103     162 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 390347376 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.369441     159 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 385305296 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.375162     161 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 389646000 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.377982     160 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 385379728 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.637531     162 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 390347376 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.637774     159 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 385305296 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.639995     161 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 389646000 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.641850     160 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 385379728 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.682622     159 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 385305296 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.682710     162 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 390347376 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.686823     161 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 389646000 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.687733     160 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 385379728 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.972304     162 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 390347376 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.973716     160 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 385379728 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.973799     159 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 385305296 (priority and CU-mask from the descriptor are not preserved)
+W1021 19:27:10.974344     161 queue_controller.cpp:170] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 389646000 (priority and CU-mask from the descriptor are not preserved)
+(Worker pid=159) INFO 10-21 19:27:11 [flashinfer_all_reduce.py:401] FlashInfer All Reduce is disabled because flashinfer is not available
+(Worker pid=160) INFO 10-21 19:27:11 [flashinfer_all_reduce.py:401] FlashInfer All Reduce is disabled because flashinfer is not available
+(Worker pid=162) INFO 10-21 19:27:11 [flashinfer_all_reduce.py:401] FlashInfer All Reduce is disabled because flashinfer is not available
+(Worker pid=161) INFO 10-21 19:27:11 [flashinfer_all_reduce.py:401] FlashInfer All Reduce is disabled because flashinfer is not available
+[aiter] import [module_custom_all_reduce] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_custom_all_reduce.so
+[aiter] import [module_custom_all_reduce] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_custom_all_reduce.so
+[aiter] import [module_custom_all_reduce] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_custom_all_reduce.so
+[aiter] import [module_custom_all_reduce] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_custom_all_reduce.so
+[aiter] CustomAllreduce input pool: torch.empty (expandable_segments=False, AITER_CUSTOM_AR_RAW_INPUT_POOL=False)
+[aiter] CustomAllreduce input pool: torch.empty (expandable_segments=False, AITER_CUSTOM_AR_RAW_INPUT_POOL=False)
+[aiter] CustomAllreduce input pool: torch.empty (expandable_segments=False, AITER_CUSTOM_AR_RAW_INPUT_POOL=False)
+[aiter] CustomAllreduce input pool: torch.empty (expandable_segments=False, AITER_CUSTOM_AR_RAW_INPUT_POOL=False)
+(Worker pid=159) INFO 10-21 19:27:11 [cuda_communicator.py:353] Using ['AITER_CUSTOM', 'PYNCCL'] all-reduce backends (in dispatch order) for group 'tp:0' out of potential backends: ['FLASHINFER_PCIE_IPC', 'FLASHINFER', 'NCCL_SYMM_MEM', 'QUICK_REDUCE', 'AITER_CUSTOM', 'CUSTOM', 'SYMM_MEM', 'PYNCCL'].
+(Worker pid=159) INFO 10-21 19:27:11 [cuda_communicator.py:353] Using ['PYNCCL'] all-reduce backends (in dispatch order) for group 'ep:0' out of potential backends: ['FLASHINFER_PCIE_IPC', 'FLASHINFER', 'NCCL_SYMM_MEM', 'QUICK_REDUCE', 'AITER_CUSTOM', 'CUSTOM', 'SYMM_MEM', 'PYNCCL'].
+(Worker pid=159) INFO 10-21 19:27:11 [parallel_state.py:2350] rank 0 in world size 4 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, ETP rank 0, EP rank 0, EPLB rank N/A
+(Worker pid=159) INFO 10-21 19:27:11 [gpu_worker.py:518] Using V2 Model Runner
+(Worker_TP0 pid=159) INFO 10-21 19:27:14 [model_runner.py:392] Loading model from scratch...
+(Worker_TP0 pid=159) INFO 10-21 19:27:14 [rocm.py:886] Using AITER Flash Attention backend for ViT model.
+(Worker_TP0 pid=159) INFO 10-21 19:27:14 [mm_encoder_attention.py:372] Using AttentionBackendEnum.ROCM_AITER_FA for MMEncoderAttention.
+(Worker_TP0 pid=159) INFO 10-21 19:27:14 [quant_config.py:84] DeepSeek V4 expert_dtype resolved to 'fp4'
+(Worker_TP0 pid=159) INFO 10-21 19:27:14 [__init__.py:979] Using EmulationMxfp8LinearKernel for MXFP8 GEMM
+(Worker_TP0 pid=159) INFO 10-21 19:27:14 [attention.py:161] Using DeepSeek's fp8_ds_mla KV cache format.
+(Worker_TP0 pid=159) INFO 10-21 19:27:14 [mxfp4.py:540] Using 'AITER_TRITON_MXFP4_BF16' Mxfp4 MoE backend.
+(Worker_TP1 pid=160) INFO 10-21 19:27:27 [engram.py:1021] Engram table offloaded to pinned host memory: 96001176 rows x 256, 23.60 GiB per rank
+(Worker_TP3 pid=162) INFO 10-21 19:27:28 [engram.py:1021] Engram table offloaded to pinned host memory: 96002514 rows x 256, 23.60 GiB per rank
+(Worker_TP0 pid=159) INFO 10-21 19:27:28 [engram.py:1021] Engram table offloaded to pinned host memory: 96000564 rows x 256, 23.60 GiB per rank
+(Worker_TP0 pid=159) INFO 10-21 19:27:28 [attention.py:1308] Using FP8 indexer cache for Lightning Indexer.
+(Worker_TP2 pid=161) INFO 10-21 19:27:28 [engram.py:1021] Engram table offloaded to pinned host memory: 96001914 rows x 256, 23.60 GiB per rank
+(Worker_TP1 pid=160) INFO 10-21 19:27:38 [engram.py:1021] Engram table offloaded to pinned host memory: 96003962 rows x 256, 23.60 GiB per rank
+[transformers] You are using a model of type `deepseek_v41` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+(Worker_TP3 pid=162) INFO 10-21 19:27:38 [engram.py:1021] Engram table offloaded to pinned host memory: 96005118 rows x 256, 23.60 GiB per rank
+(Worker_TP0 pid=159) INFO 10-21 19:27:38 [engram.py:1021] Engram table offloaded to pinned host memory: 96003054 rows x 256, 23.60 GiB per rank
+(Worker_TP2 pid=161) INFO 10-21 19:27:38 [engram.py:1021] Engram table offloaded to pinned host memory: 96004548 rows x 256, 23.60 GiB per rank
+[transformers] You are using a model of type `deepseek_v41` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+[transformers] You are using a model of type `deepseek_v41` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+[transformers] You are using a model of type `deepseek_v41` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+(Worker_TP1 pid=160) INFO 10-21 19:27:39 [engram.py:472] Built engram token map (129280 -> 99092 ids) for layers (1, 14)
+(Worker_TP1 pid=160) WARNING 10-21 19:27:39 [vllm.py:3461] `torch.compile` is turned on, but the model /models/DeepSeek-V4.1-Flash does not support it. Please open an issue on GitHub if you want it to be supported.
+(Worker_TP3 pid=162) INFO 10-21 19:27:39 [engram.py:472] Built engram token map (129280 -> 99092 ids) for layers (1, 14)
+(Worker_TP0 pid=159) INFO 10-21 19:27:39 [engram.py:472] Built engram token map (129280 -> 99092 ids) for layers (1, 14)
+(Worker_TP2 pid=161) INFO 10-21 19:27:39 [engram.py:472] Built engram token map (129280 -> 99092 ids) for layers (1, 14)
+(Worker_TP3 pid=162) WARNING 10-21 19:27:39 [vllm.py:3461] `torch.compile` is turned on, but the model /models/DeepSeek-V4.1-Flash does not support it. Please open an issue on GitHub if you want it to be supported.
+(Worker_TP0 pid=159) WARNING 10-21 19:27:39 [compilation.py:1348] Op 'quant_fp8' not present in model, enabling with '+quant_fp8' has no effect
+(Worker_TP0 pid=159) WARNING 10-21 19:27:39 [compilation.py:1348] Op 'grouped_topk' not present in model, enabling with '+grouped_topk' has no effect
+(Worker_TP0 pid=159) WARNING 10-21 19:27:39 [vllm.py:3461] `torch.compile` is turned on, but the model /models/DeepSeek-V4.1-Flash does not support it. Please open an issue on GitHub if you want it to be supported.
+(Worker_TP0 pid=159) INFO 10-21 19:27:39 [base_loader.py:82] Initializing model took 25.312597 seconds
+(Worker_TP2 pid=161) WARNING 10-21 19:27:39 [vllm.py:3461] `torch.compile` is turned on, but the model /models/DeepSeek-V4.1-Flash does not support it. Please open an issue on GitHub if you want it to be supported.
+(Worker_TP0 pid=159) INFO 10-21 19:27:39 [weight_utils.py:1108] Filesystem type for checkpoints: XFS. Checkpoint size: 475.25 GiB. Available RAM: 1360.36 GiB.
+(Worker_TP0 pid=159) INFO 10-21 19:27:39 [weight_utils.py:1131] Auto-prefetch is disabled because the filesystem (XFS) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+
+Loading safetensors checkpoint shards:   0% Completed | 0/48 [00:00<?, ?it/s]
+
+Loading safetensors checkpoint shards:   8% Completed | 4/48 [00:00<00:01, 39.57it/s]
+
+Loading safetensors checkpoint shards:  17% Completed | 8/48 [00:00<00:01, 26.39it/s]
+
+Loading safetensors checkpoint shards:  23% Completed | 11/48 [00:00<00:01, 24.01it/s]
+
+Loading safetensors checkpoint shards:  29% Completed | 14/48 [00:00<00:01, 23.05it/s]
+
+Loading safetensors checkpoint shards:  35% Completed | 17/48 [00:00<00:01, 22.29it/s]
+
+Loading safetensors checkpoint shards:  42% Completed | 20/48 [00:00<00:01, 21.25it/s]
+
+Loading safetensors checkpoint shards:  48% Completed | 23/48 [00:01<00:01, 21.59it/s]
+
+Loading safetensors checkpoint shards:  54% Completed | 26/48 [00:01<00:02,  9.86it/s]
+
+Loading safetensors checkpoint shards:  60% Completed | 29/48 [00:01<00:01, 11.85it/s]
+
+Loading safetensors checkpoint shards:  67% Completed | 32/48 [00:01<00:01, 13.85it/s]
+
+Loading safetensors checkpoint shards:  73% Completed | 35/48 [00:02<00:00, 15.60it/s]
+
+Loading safetensors checkpoint shards:  79% Completed | 38/48 [00:02<00:00, 17.10it/s]
+
+Loading safetensors checkpoint shards:  85% Completed | 41/48 [00:02<00:00, 18.25it/s]
+
+Loading safetensors checkpoint shards: 100% Completed | 48/48 [00:02<00:00, 19.59it/s]
+
+(Worker_TP0 pid=159) INFO 10-21 19:28:36 [default_loader.py:500] Loading weights took 56.44 seconds
+(Worker_TP0 pid=159) INFO 10-21 19:28:37 [mxfp4.py:2210] Using MoEPrepareAndFinalizeNoDPEPMonolithic
+(Worker_TP0 pid=159) INFO 10-21 19:28:37 [mxfp4.py:2211] Using AiterW4A16ExpertsMonolithic
+(Worker_TP0 pid=159) INFO 10-21 19:28:37 [eagle3_utils.py:27] Using Eagle3 auxiliary layers from config: (37, 38, 39)
+(Worker_TP0 pid=159) INFO 10-21 19:28:37 [vllm.py:1412] Resolved Engram configuration: EngramConfig(cpu_offload=True, embedding_across_dp=False, dp_shared_memory=False, use_thp=False)
+(Worker_TP0 pid=159) INFO 10-21 19:28:37 [kernel.py:473] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['aiter', 'native'], fused_add_rms_norm=['aiter', 'native'], gelu_and_mul_sparse=['native'])
+(Worker_TP0 pid=159) INFO 10-21 19:28:37 [compilation.py:317] Enabled custom fusions: norm_quant, act_quant, allreduce_rms, mla_dual_rms_norm
+(Worker_TP3 pid=162) INFO 10-21 19:28:37 [eagle3_utils.py:27] Using Eagle3 auxiliary layers from config: (37, 38, 39)
+(Worker_TP3 pid=162) INFO 10-21 19:28:37 [kernel.py:473] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['aiter', 'native'], fused_add_rms_norm=['aiter', 'native'], gelu_and_mul_sparse=['native'])
+(Worker_TP1 pid=160) INFO 10-21 19:28:37 [eagle3_utils.py:27] Using Eagle3 auxiliary layers from config: (37, 38, 39)
+(Worker_TP1 pid=160) INFO 10-21 19:28:37 [kernel.py:473] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['aiter', 'native'], fused_add_rms_norm=['aiter', 'native'], gelu_and_mul_sparse=['native'])
+(Worker_TP2 pid=161) INFO 10-21 19:28:37 [eagle3_utils.py:27] Using Eagle3 auxiliary layers from config: (37, 38, 39)
+(Worker_TP0 pid=159) WARNING 10-21 19:28:37 [vllm.py:3461] `torch.compile` is turned on, but the model /models/DeepSeek-V4.1-Flash does not support it. Please open an issue on GitHub if you want it to be supported.
+(Worker_TP0 pid=159) INFO 10-21 19:28:37 [base_loader.py:82] Initializing model took 0.027528 seconds
+(Worker_TP2 pid=161) INFO 10-21 19:28:37 [kernel.py:473] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['aiter', 'native'], fused_add_rms_norm=['aiter', 'native'], gelu_and_mul_sparse=['native'])
+(Worker_TP3 pid=162) WARNING 10-21 19:28:37 [vllm.py:3461] `torch.compile` is turned on, but the model /models/DeepSeek-V4.1-Flash does not support it. Please open an issue on GitHub if you want it to be supported.
+(Worker_TP1 pid=160) WARNING 10-21 19:28:37 [vllm.py:3461] `torch.compile` is turned on, but the model /models/DeepSeek-V4.1-Flash does not support it. Please open an issue on GitHub if you want it to be supported.
+(Worker_TP2 pid=161) WARNING 10-21 19:28:37 [vllm.py:3461] `torch.compile` is turned on, but the model /models/DeepSeek-V4.1-Flash does not support it. Please open an issue on GitHub if you want it to be supported.
+(Worker_TP0 pid=159) INFO 10-21 19:28:37 [weight_utils.py:1108] Filesystem type for checkpoints: XFS. Checkpoint size: 475.25 GiB. Available RAM: 1359.90 GiB.
+
+Loading safetensors checkpoint shards:   0% Completed | 0/48 [00:00<?, ?it/s]
+
+Loading safetensors checkpoint shards:   8% Completed | 4/48 [00:00<00:01, 39.12it/s]
+
+Loading safetensors checkpoint shards:  17% Completed | 8/48 [00:00<00:01, 25.12it/s]
+
+Loading safetensors checkpoint shards:  23% Completed | 11/48 [00:00<00:01, 21.97it/s]
+
+Loading safetensors checkpoint shards:  29% Completed | 14/48 [00:00<00:01, 21.08it/s]
+
+Loading safetensors checkpoint shards:  35% Completed | 17/48 [00:00<00:01, 20.16it/s]
+
+Loading safetensors checkpoint shards:  42% Completed | 20/48 [00:00<00:01, 20.04it/s]
+
+Loading safetensors checkpoint shards:  48% Completed | 23/48 [00:01<00:01, 20.23it/s]
+
+Loading safetensors checkpoint shards:  54% Completed | 26/48 [00:01<00:01, 20.47it/s]
+
+Loading safetensors checkpoint shards:  60% Completed | 29/48 [00:01<00:00, 20.40it/s]
+
+Loading safetensors checkpoint shards:  67% Completed | 32/48 [00:01<00:00, 20.70it/s]
+
+Loading safetensors checkpoint shards:  73% Completed | 35/48 [00:01<00:00, 20.69it/s]
+
+Loading safetensors checkpoint shards:  79% Completed | 38/48 [00:01<00:00, 20.73it/s]
+
+Loading safetensors checkpoint shards:  85% Completed | 41/48 [00:01<00:00, 20.73it/s]
+
+Loading safetensors checkpoint shards:  92% Completed | 44/48 [00:02<00:00, 13.59it/s]
+
+Loading safetensors checkpoint shards:  96% Completed | 46/48 [00:03<00:00,  7.27it/s]
+
+Loading safetensors checkpoint shards: 100% Completed | 48/48 [00:03<00:00, 15.69it/s]
+
+(Worker_TP0 pid=159) INFO 10-21 19:28:40 [dspark.py:507] DSpark draft model loaded: 97 params
+(Worker_TP0 pid=159) INFO 10-21 19:28:40 [default_loader.py:500] Loading weights took 3.08 seconds
+(Worker_TP1 pid=160) INFO 10-21 19:28:42 [model_runner.py:424] Model loading took 98.42 GiB memory and 89.101920 seconds
+(Worker_TP3 pid=162) INFO 10-21 19:28:42 [model_runner.py:424] Model loading took 98.42 GiB memory and 89.101130 seconds
+(Worker_TP2 pid=161) INFO 10-21 19:28:43 [model_runner.py:424] Model loading took 98.42 GiB memory and 89.097586 seconds
+(Worker_TP1 pid=160) INFO 10-21 19:28:43 [interface.py:776] Setting kv cache block size to 64 for ROCM_FLASHMLA_SPARSE_DSV4/DEEPSEEK_SPARSE_SWA/DEEPSEEK_V41_INDEXER/CompressorBackend backend(s).
+(Worker_TP0 pid=159) INFO 10-21 19:28:43 [model_runner.py:424] Model loading took 98.42 GiB memory and 89.105677 seconds
+(Worker_TP3 pid=162) INFO 10-21 19:28:43 [interface.py:776] Setting kv cache block size to 64 for ROCM_FLASHMLA_SPARSE_DSV4/DEEPSEEK_SPARSE_SWA/DEEPSEEK_V41_INDEXER/CompressorBackend backend(s).
+(Worker_TP2 pid=161) INFO 10-21 19:28:43 [interface.py:776] Setting kv cache block size to 64 for ROCM_FLASHMLA_SPARSE_DSV4/DEEPSEEK_SPARSE_SWA/DEEPSEEK_V41_INDEXER/CompressorBackend backend(s).
+(Worker_TP0 pid=159) INFO 10-21 19:28:43 [interface.py:776] Setting kv cache block size to 64 for ROCM_FLASHMLA_SPARSE_DSV4/DEEPSEEK_SPARSE_SWA/DEEPSEEK_V41_INDEXER/CompressorBackend backend(s).
+(EngineCore pid=96) INFO 10-21 19:28:43 [utils.py:347] Using BLHNC KV cache layout.
+[aiter] import [module_rmsnorm_quant] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_rmsnorm_quant.so
+[aiter] import [module_rmsnorm_quant] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_rmsnorm_quant.so
+[aiter] import [module_rmsnorm_quant] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_rmsnorm_quant.so
+[aiter] import [module_rmsnorm_quant] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_rmsnorm_quant.so
+[aiter] import [module_mhc] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_mhc.so
+[aiter] import [module_mhc] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_mhc.so
+[aiter] import [module_mhc] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_mhc.so
+[aiter] import [module_mhc] under /usr/local/lib/python3.12/dist-packages/aiter/jit/module_mhc.so
+(Worker_TP0 pid=159) INFO 10-21 19:29:11 [indexer.py:1034] DSA indexer decode path: use_flattening=True supports_varlen=False (next_n=6, use_fp4_cache=False)
+(Worker_TP0 pid=159) INFO 10-21 19:29:11 [speculator.py:318] Attention backend(s) DEEPSEEK_SPARSE_SWA cannot update draft decode metadata in place; falling back to rebuilding attention metadata eagerly.
+
+Capturing CUDA graphs (FULL):   0%|          | 0/2 [00:00<?, ?it/s]
+Capturing CUDA graphs (FULL):  50%|█████     | 1/2 [00:09<00:09,  9.45s/it]
+Capturing CUDA graphs (FULL): 100%|██████████| 2/2 [00:14<00:00,  6.74s/it]
+Capturing CUDA graphs (FULL): 100%|██████████| 2/2 [00:14<00:00,  7.15s/it]
+[aiter] Registering 162 cuda graph addresses
+[aiter] Registering 162 cuda graph addresses
+[aiter] Registering 162 cuda graph addresses
+[aiter] Registering 162 cuda graph addresses
+(Worker_TP0 pid=159) INFO 10-21 19:29:26 [speculator.py:153] Capturing model for DSpark speculator...
+(Worker_TP2 pid=161) INFO 10-21 19:29:26 [speculator.py:153] Capturing model for DSpark speculator...
+(Worker_TP3 pid=162) INFO 10-21 19:29:26 [speculator.py:153] Capturing model for DSpark speculator...
+(Worker_TP1 pid=160) INFO 10-21 19:29:26 [speculator.py:153] Capturing model for DSpark speculator...
+(EngineCore pid=96) INFO 10-21 19:29:44 [shm_broadcast.py:871] No available shared memory broadcast block found in 60 seconds. This typically happens when some processes are hanging or doing some time-consuming work (e.g. compilation, weight/kv cache quantization).
+
+Capturing dspark CUDA graphs (FULL):   0%|          | 0/80 [00:00<?, ?it/s]
+Capturing dspark CUDA graphs (FULL):   1%|▏         | 1/80 [00:03<04:57,  3.77s/it]
+Capturing dspark CUDA graphs (FULL):   5%|▌         | 4/80 [00:04<01:18,  1.04s/it]
+Capturing dspark CUDA graphs (FULL):   6%|▋         | 5/80 [00:05<00:58,  1.28it/s]
+Capturing dspark CUDA graphs (FULL):  10%|█         | 8/80 [00:09<01:17,  1.07s/it]
+Capturing dspark CUDA graphs (FULL):  11%|█▏        | 9/80 [00:10<01:14,  1.05s/it]
+Capturing dspark CUDA graphs (FULL):  15%|█▌        | 12/80 [00:10<00:39,  1.73it/s]
+Capturing dspark CUDA graphs (FULL):  19%|█▉        | 15/80 [00:10<00:23,  2.77it/s]
+Capturing dspark CUDA graphs (FULL):  21%|██▏       | 17/80 [00:13<00:45,  1.37it/s]
+Capturing dspark CUDA graphs (FULL):  24%|██▍       | 19/80 [00:16<00:58,  1.04it/s]
+Capturing dspark CUDA graphs (FULL):  25%|██▌       | 20/80 [00:17<00:57,  1.03it/s]
+Capturing dspark CUDA graphs (FULL):  28%|██▊       | 22/80 [00:19<00:51,  1.14it/s]
+Capturing dspark CUDA graphs (FULL):  30%|███       | 24/80 [00:21<00:51,  1.09it/s]
+Capturing dspark CUDA graphs (FULL):  34%|███▍      | 27/80 [00:21<00:29,  1.78it/s]
+Capturing dspark CUDA graphs (FULL):  38%|███▊      | 30/80 [00:21<00:18,  2.70it/s]
+Capturing dspark CUDA graphs (FULL):  41%|████▏     | 33/80 [00:22<00:17,  2.72it/s]
+Capturing dspark CUDA graphs (FULL):  44%|████▍     | 35/80 [00:23<00:18,  2.48it/s]
+Capturing dspark CUDA graphs (FULL):  46%|████▋     | 37/80 [00:23<00:13,  3.13it/s]
+Capturing dspark CUDA graphs (FULL):  49%|████▉     | 39/80 [00:24<00:15,  2.59it/s]
+Capturing dspark CUDA graphs (FULL):  50%|█████     | 40/80 [00:25<00:19,  2.06it/s]
+Capturing dspark CUDA graphs (FULL):  52%|█████▎    | 42/80 [00:27<00:21,  1.79it/s]
+Capturing dspark CUDA graphs (FULL):  56%|█████▋    | 45/80 [00:27<00:12,  2.87it/s]
+Capturing dspark CUDA graphs (FULL):  60%|██████    | 48/80 [00:27<00:07,  4.28it/s]
+Capturing dspark CUDA graphs (FULL):  62%|██████▎   | 50/80 [00:30<00:15,  1.90it/s]
+Capturing dspark CUDA graphs (FULL):  66%|██████▋   | 53/80 [00:30<00:09,  2.83it/s]
+Capturing dspark CUDA graphs (FULL):  69%|██████▉   | 55/80 [00:31<00:10,  2.47it/s]
+Capturing dspark CUDA graphs (FULL):  72%|███████▎  | 58/80 [00:31<00:06,  3.61it/s]
+Capturing dspark CUDA graphs (FULL):  75%|███████▌  | 60/80 [00:32<00:06,  2.96it/s]
+Capturing dspark CUDA graphs (FULL):  79%|███████▉  | 63/80 [00:32<00:03,  4.26it/s]
+Capturing dspark CUDA graphs (FULL):  81%|████████▏ | 65/80 [00:33<00:04,  3.25it/s]
+Capturing dspark CUDA graphs (FULL):  85%|████████▌ | 68/80 [00:33<00:02,  4.66it/s]
+Capturing dspark CUDA graphs (FULL):  89%|████████▉ | 71/80 [00:33<00:01,  6.38it/s]
+Capturing dspark CUDA graphs (FULL):  92%|█████████▎| 74/80 [00:34<00:00,  8.40it/s]
+Capturing dspark CUDA graphs (FULL):  96%|█████████▋| 77/80 [00:34<00:00, 10.01it/s]
+Capturing dspark CUDA graphs (FULL):  99%|█████████▉| 79/80 [00:34<00:00,  6.47it/s]
+Capturing dspark CUDA graphs (FULL): 100%|██████████| 80/80 [00:35<00:00,  2.23it/s]
+[aiter] Registering 553 cuda graph addresses
+[aiter] Registering 553 cuda graph addresses
+[aiter] Registering 553 cuda graph addresses
+[aiter] Registering 553 cuda graph addresses
+(Worker_TP1 pid=160) INFO 10-21 19:30:03 [model_runner.py:1127] Graph capturing finished in 52 secs, took 4.08 GiB
+(Worker_TP0 pid=159) INFO 10-21 19:30:03 [model_runner.py:1127] Graph capturing finished in 52 secs, took 4.08 GiB
+(Worker_TP3 pid=162) INFO 10-21 19:30:03 [model_runner.py:1127] Graph capturing finished in 52 secs, took 4.08 GiB
+(Worker_TP2 pid=161) INFO 10-21 19:30:03 [model_runner.py:1127] Graph capturing finished in 52 secs, took 4.08 GiB
+(Worker_TP1 pid=160) INFO 10-21 19:30:03 [gpu_worker.py:774] CUDA graph memory profiling is enabled (default since v0.21.0). The current --gpu-memory-utilization=0.9000 is equivalent to --gpu-memory-utilization=0.8751 without CUDA graph memory profiling. To maintain the same effective KV cache size as before, increase --gpu-memory-utilization to 0.9249. To disable, set VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0.
+(Worker_TP0 pid=159) INFO 10-21 19:30:03 [gpu_worker.py:759] Available KV cache memory: 38.46 GiB
+(Worker_TP0 pid=159) INFO 10-21 19:30:03 [gpu_worker.py:774] CUDA graph memory profiling is enabled (default since v0.21.0). The current --gpu-memory-utilization=0.9000 is equivalent to --gpu-memory-utilization=0.8751 without CUDA graph memory profiling. To maintain the same effective KV cache size as before, increase --gpu-memory-utilization to 0.9249. To disable, set VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0.
+(Worker_TP3 pid=162) INFO 10-21 19:30:03 [gpu_worker.py:774] CUDA graph memory profiling is enabled (default since v0.21.0). The current --gpu-memory-utilization=0.9000 is equivalent to --gpu-memory-utilization=0.8751 without CUDA graph memory profiling. To maintain the same effective KV cache size as before, increase --gpu-memory-utilization to 0.9249. To disable, set VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0.
+(Worker_TP2 pid=161) INFO 10-21 19:30:03 [gpu_worker.py:774] CUDA graph memory profiling is enabled (default since v0.21.0). The current --gpu-memory-utilization=0.9000 is equivalent to --gpu-memory-utilization=0.8751 without CUDA graph memory profiling. To maintain the same effective KV cache size as before, increase --gpu-memory-utilization to 0.9249. To disable, set VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0.
+(EngineCore pid=96) INFO 10-21 19:30:03 [kv_cache_utils.py:1067] GPU KV cache size: 18,040,351 tokens, Maximum concurrency for 1,048,576 tokens per request: 17.20x
+(EngineCore pid=96) INFO 10-21 19:30:03 [kv_cache_utils.py:831] kv cache group sizes (32, 32, 32, 32, 32, 32, 32, 32, 64, 8)
+(EngineCore pid=96) INFO 10-21 19:30:03 [kv_cache_utils.py:832] kv lcm block sizes 64
+(Worker_TP1 pid=160) INFO 10-21 19:30:03 [kernel_warmup.py:176] JIT kernel warmup starting.
+(Worker_TP2 pid=161) INFO 10-21 19:30:03 [kernel_warmup.py:176] JIT kernel warmup starting.
+(Worker_TP3 pid=162) INFO 10-21 19:30:03 [kernel_warmup.py:176] JIT kernel warmup starting.
+(Worker_TP0 pid=159) INFO 10-21 19:30:03 [kernel_warmup.py:176] JIT kernel warmup starting.
+(Worker_TP3 pid=162) INFO 10-21 19:31:00 [kernel_warmup.py:189] JIT kernel warmup finished in 56.42s.
+
+JIT kernel warmup (200 compile keys):   0%|          | 0/13 [00:00<?, ?kernel/s]
+JIT kernel warmup (200 compile keys):   8%|▊         | 1/13 [00:00<00:06,  1.93kernel/s, ComputePrefillMetadataKernel (11 keys)]
+JIT kernel warmup (200 compile keys):  31%|███       | 4/13 [00:01<00:03,  2.82kernel/s, CombineTopkSwaIndicesKernel (9 keys)]  
+JIT kernel warmup (200 compile keys):  38%|███▊      | 5/13 [00:01<00:02,  3.41kernel/s, PackSeqTritonKernel (1 keys)]        
+JIT kernel warmup (200 compile keys):  46%|████▌     | 6/13 [00:01<00:01,  4.13kernel/s, UnpackSeqTritonKernel (1 keys)]
+JIT kernel warmup (200 compile keys):  62%|██████▏   | 8/13 [00:03<00:02,  2.22kernel/s, PrepareUniformDecodeKernel (27 keys)]
+JIT kernel warmup (200 compile keys):  69%|██████▉   | 9/13 [00:08<00:06,  1.71s/kernel, BuildPrefillChunkMetadataKernel (72 keys)]
+JIT kernel warmup (200 compile keys):  77%|███████▋  | 10/13 [00:33<00:22,  7.56s/kernel, _DecoratedTritonJitKernel (12 keys)]     
+JIT kernel warmup (200 compile keys):  85%|████████▍ | 11/13 [00:35<00:12,  6.15s/kernel, _DecoratedTritonJitKernel (16 keys)]
+JIT kernel warmup (200 compile keys):  92%|█████████▏| 12/13 [00:47<00:07,  7.78s/kernel, _DecoratedTritonJitKernel (32 keys)]
+JIT kernel warmup (200 compile keys): 100%|██████████| 13/13 [00:55<00:00,  7.85s/kernel, _DecoratedTritonJitKernel (16 keys)]
+JIT kernel warmup (200 compile keys): 100%|██████████| 13/13 [00:55<00:00,  4.27s/kernel, _DecoratedTritonJitKernel (16 keys)]
+(Worker_TP0 pid=159) INFO 10-21 19:31:00 [kernel_warmup.py:189] JIT kernel warmup finished in 56.42s.
+(Worker_TP3 pid=162) INFO 10-21 19:31:00 [ll_bf16.py:30] cuteDSL (CUTLASS Python) not available, ll_bf16_gemm disabled
+(Worker_TP0 pid=159) INFO 10-21 19:31:00 [ll_bf16.py:30] cuteDSL (CUTLASS Python) not available, ll_bf16_gemm disabled
+(Worker_TP3 pid=162) INFO 10-21 19:31:00 [flashinfer_sparse_mla_warmup.py:267] Warming up DeepSeek V4 sparse MLA attention for mixed tokens=16.
+(Worker_TP0 pid=159) INFO 10-21 19:31:00 [flashinfer_sparse_mla_warmup.py:267] Warming up DeepSeek V4 sparse MLA attention for mixed tokens=16.
+(Worker_TP1 pid=160) INFO 10-21 19:31:00 [kernel_warmup.py:189] JIT kernel warmup finished in 56.63s.
+(Worker_TP2 pid=161) INFO 10-21 19:31:00 [kernel_warmup.py:189] JIT kernel warmup finished in 56.63s.
+(Worker_TP1 pid=160) INFO 10-21 19:31:00 [ll_bf16.py:30] cuteDSL (CUTLASS Python) not available, ll_bf16_gemm disabled
+(Worker_TP2 pid=161) INFO 10-21 19:31:00 [ll_bf16.py:30] cuteDSL (CUTLASS Python) not available, ll_bf16_gemm disabled
+(Worker_TP1 pid=160) INFO 10-21 19:31:00 [flashinfer_sparse_mla_warmup.py:267] Warming up DeepSeek V4 sparse MLA attention for mixed tokens=16.
+(Worker_TP2 pid=161) INFO 10-21 19:31:00 [flashinfer_sparse_mla_warmup.py:267] Warming up DeepSeek V4 sparse MLA attention for mixed tokens=16.
+(EngineCore pid=96) INFO 10-21 19:31:04 [shm_broadcast.py:871] No available shared memory broadcast block found in 60 seconds. This typically happens when some processes are hanging or doing some time-consuming work (e.g. compilation, weight/kv cache quantization).
+(EngineCore pid=96) INFO 10-21 19:32:04 [shm_broadcast.py:871] No available shared memory broadcast block found in 60 seconds. This typically happens when some processes are hanging or doing some time-consuming work (e.g. compilation, weight/kv cache quantization).
+
+Capturing CUDA graphs (FULL):   0%|          | 0/80 [00:00<?, ?it/s]
+Capturing CUDA graphs (FULL):   1%|▏         | 1/80 [00:05<07:51,  5.97s/it]
+Capturing CUDA graphs (FULL):   2%|▎         | 2/80 [00:06<03:26,  2.64s/it]
+Capturing CUDA graphs (FULL):   4%|▍         | 3/80 [00:08<02:59,  2.33s/it]
+Capturing CUDA graphs (FULL):   5%|▌         | 4/80 [00:10<02:43,  2.16s/it]
+Capturing CUDA graphs (FULL):   6%|▋         | 5/80 [00:10<01:51,  1.49s/it]
+Capturing CUDA graphs (FULL):   8%|▊         | 6/80 [00:10<01:20,  1.09s/it]
+Capturing CUDA graphs (FULL):   9%|▉         | 7/80 [00:11<01:00,  1.21it/s]
+Capturing CUDA graphs (FULL):  10%|█         | 8/80 [00:11<00:47,  1.50it/s]
+Capturing CUDA graphs (FULL):  11%|█▏        | 9/80 [00:11<00:39,  1.81it/s]
+Capturing CUDA graphs (FULL):  12%|█▎        | 10/80 [00:13<01:05,  1.07it/s]
+Capturing CUDA graphs (FULL):  14%|█▍        | 11/80 [00:13<00:51,  1.35it/s]
+Capturing CUDA graphs (FULL):  15%|█▌        | 12/80 [00:15<01:11,  1.05s/it]
+Capturing CUDA graphs (FULL):  16%|█▋        | 13/80 [00:15<00:54,  1.22it/s]
+Capturing CUDA graphs (FULL):  18%|█▊        | 14/80 [00:16<00:43,  1.51it/s]
+Capturing CUDA graphs (FULL):  19%|█▉        | 15/80 [00:16<00:35,  1.81it/s]
+Capturing CUDA graphs (FULL):  20%|██        | 16/80 [00:21<01:54,  1.80s/it]
+Capturing CUDA graphs (FULL):  21%|██▏       | 17/80 [00:30<04:09,  3.97s/it]
+Capturing CUDA graphs (FULL):  22%|██▎       | 18/80 [00:31<03:24,  3.30s/it]
+Capturing CUDA graphs (FULL):  24%|██▍       | 19/80 [00:33<02:52,  2.82s/it]
+Capturing CUDA graphs (FULL):  25%|██▌       | 20/80 [00:33<02:04,  2.07s/it]
+Capturing CUDA graphs (FULL):  26%|██▋       | 21/80 [00:34<01:30,  1.54s/it]
+Capturing CUDA graphs (FULL):  28%|██▊       | 22/80 [00:37<01:58,  2.04s/it]
+Capturing CUDA graphs (FULL):  29%|██▉       | 23/80 [00:37<01:26,  1.51s/it]
+Capturing CUDA graphs (FULL):  30%|███       | 24/80 [00:37<01:04,  1.15s/it]
+Capturing CUDA graphs (FULL):  31%|███▏      | 25/80 [00:38<00:49,  1.11it/s]
+Capturing CUDA graphs (FULL):  32%|███▎      | 26/80 [00:38<00:38,  1.39it/s]
+Capturing CUDA graphs (FULL):  34%|███▍      | 27/80 [00:38<00:31,  1.69it/s]
+Capturing CUDA graphs (FULL):  35%|███▌      | 28/80 [00:40<00:48,  1.07it/s]
+Capturing CUDA graphs (FULL):  36%|███▋      | 29/80 [00:40<00:37,  1.35it/s]
+Capturing CUDA graphs (FULL):  38%|███▊      | 30/80 [00:41<00:30,  1.64it/s]
+Capturing CUDA graphs (FULL):  39%|███▉      | 31/80 [00:41<00:25,  1.92it/s]
+Capturing CUDA graphs (FULL):  40%|████      | 32/80 [00:41<00:21,  2.19it/s]
+Capturing CUDA graphs (FULL):  41%|████▏     | 33/80 [00:42<00:19,  2.44it/s]
+Capturing CUDA graphs (FULL):  42%|████▎     | 34/80 [00:42<00:17,  2.65it/s]
+Capturing CUDA graphs (FULL):  44%|████▍     | 35/80 [00:42<00:15,  2.82it/s]
+Capturing CUDA graphs (FULL):  45%|████▌     | 36/80 [00:43<00:14,  2.95it/s]
+Capturing CUDA graphs (FULL):  46%|████▋     | 37/80 [00:43<00:14,  3.05it/s]
+Capturing CUDA graphs (FULL):  48%|████▊     | 38/80 [00:43<00:13,  3.11it/s]
+Capturing CUDA graphs (FULL):  49%|████▉     | 39/80 [00:43<00:12,  3.16it/s]
+Capturing CUDA graphs (FULL):  50%|█████     | 40/80 [00:44<00:12,  3.21it/s]
+Capturing CUDA graphs (FULL):  51%|█████▏    | 41/80 [00:44<00:12,  3.22it/s]
+Capturing CUDA graphs (FULL):  52%|█████▎    | 42/80 [00:49<01:02,  1.65s/it]
+Capturing CUDA graphs (FULL):  54%|█████▍    | 43/80 [00:49<00:46,  1.25s/it]
+Capturing CUDA graphs (FULL):  55%|█████▌    | 44/80 [00:49<00:34,  1.04it/s]
+Capturing CUDA graphs (FULL):  56%|█████▋    | 45/80 [00:50<00:26,  1.30it/s]
+Capturing CUDA graphs (FULL):  57%|█████▊    | 46/80 [00:50<00:21,  1.58it/s]
+Capturing CUDA graphs (FULL):  59%|█████▉    | 47/80 [00:50<00:17,  1.87it/s]
+Capturing CUDA graphs (FULL):  60%|██████    | 48/80 [00:51<00:14,  2.15it/s]
+Capturing CUDA graphs (FULL):  61%|██████▏   | 49/80 [00:54<00:40,  1.31s/it]
+Capturing CUDA graphs (FULL):  62%|██████▎   | 50/80 [00:54<00:30,  1.02s/it]
+Capturing CUDA graphs (FULL):  64%|██████▍   | 51/80 [00:55<00:23,  1.24it/s]
+Capturing CUDA graphs (FULL):  65%|██████▌   | 52/80 [00:55<00:18,  1.52it/s]
+Capturing CUDA graphs (FULL):  66%|██████▋   | 53/80 [00:55<00:15,  1.80it/s]
+Capturing CUDA graphs (FULL):  68%|██████▊   | 54/80 [00:56<00:12,  2.07it/s]
+Capturing CUDA graphs (FULL):  69%|██████▉   | 55/80 [00:56<00:10,  2.32it/s]
+Capturing CUDA graphs (FULL):  70%|███████   | 56/80 [00:56<00:09,  2.51it/s]
+Capturing CUDA graphs (FULL):  71%|███████▏  | 57/80 [00:56<00:08,  2.66it/s]
+Capturing CUDA graphs (FULL):  72%|███████▎  | 58/80 [00:57<00:07,  2.77it/s]
+Capturing CUDA graphs (FULL):  74%|███████▍  | 59/80 [00:57<00:07,  2.88it/s]
+Capturing CUDA graphs (FULL):  75%|███████▌  | 60/80 [00:57<00:06,  2.96it/s]
+Capturing CUDA graphs (FULL):  76%|███████▋  | 61/80 [00:58<00:06,  3.03it/s]
+Capturing CUDA graphs (FULL):  78%|███████▊  | 62/80 [00:58<00:05,  3.07it/s]
+Capturing CUDA graphs (FULL):  79%|███████▉  | 63/80 [00:58<00:05,  3.08it/s]
+Capturing CUDA graphs (FULL):  80%|████████  | 64/80 [00:59<00:05,  3.12it/s]
+Capturing CUDA graphs (FULL):  81%|████████▏ | 65/80 [00:59<00:04,  3.15it/s]
+Capturing CUDA graphs (FULL):  82%|████████▎ | 66/80 [00:59<00:04,  3.20it/s]
+Capturing CUDA graphs (FULL):  84%|████████▍ | 67/80 [01:01<00:09,  1.36it/s]
+Capturing CUDA graphs (FULL):  85%|████████▌ | 68/80 [01:01<00:07,  1.64it/s]
+Capturing CUDA graphs (FULL):  86%|████████▋ | 69/80 [01:02<00:05,  1.92it/s]
+Capturing CUDA graphs (FULL):  88%|████████▊ | 70/80 [01:02<00:04,  2.17it/s]
+Capturing CUDA graphs (FULL):  89%|████████▉ | 71/80 [01:02<00:03,  2.41it/s]
+Capturing CUDA graphs (FULL):  90%|█████████ | 72/80 [01:04<00:06,  1.23it/s]
+Capturing CUDA graphs (FULL):  91%|█████████▏| 73/80 [01:04<00:04,  1.51it/s]
+Capturing CUDA graphs (FULL):  92%|█████████▎| 74/80 [01:06<00:05,  1.01it/s]
+Capturing CUDA graphs (FULL):  94%|█████████▍| 75/80 [01:06<00:03,  1.27it/s]
+Capturing CUDA graphs (FULL):  95%|█████████▌| 76/80 [01:10<00:06,  1.59s/it]
+Capturing CUDA graphs (FULL):  96%|█████████▋| 77/80 [01:10<00:03,  1.21s/it]
+Capturing CUDA graphs (FULL):  98%|█████████▊| 78/80 [01:11<00:01,  1.06it/s]
+Capturing CUDA graphs (FULL):  99%|█████████▉| 79/80 [01:12<00:01,  1.23s/it]
+Capturing CUDA graphs (FULL): 100%|██████████| 80/80 [01:13<00:00,  1.05it/s]
+Capturing CUDA graphs (FULL): 100%|██████████| 80/80 [01:13<00:00,  1.09it/s]
+[aiter] Registering 6399 cuda graph addresses
+[aiter] Registering 6399 cuda graph addresses
+[aiter] Registering 6399 cuda graph addresses
+[aiter] Registering 6399 cuda graph addresses
+(Worker_TP2 pid=161) INFO 10-21 19:32:46 [speculator.py:153] Capturing model for DSpark speculator...
+(Worker_TP0 pid=159) INFO 10-21 19:32:46 [speculator.py:153] Capturing model for DSpark speculator...
+(Worker_TP1 pid=160) INFO 10-21 19:32:46 [speculator.py:153] Capturing model for DSpark speculator...
+(Worker_TP3 pid=162) INFO 10-21 19:32:46 [speculator.py:153] Capturing model for DSpark speculator...
+
+Capturing dspark CUDA graphs (FULL):   0%|          | 0/80 [00:00<?, ?it/s]
+Capturing dspark CUDA graphs (FULL):   4%|▍         | 3/80 [00:00<00:03, 23.10it/s]
+Capturing dspark CUDA graphs (FULL):   8%|▊         | 6/80 [00:00<00:02, 24.90it/s]
+Capturing dspark CUDA graphs (FULL):  11%|█▏        | 9/80 [00:00<00:02, 25.48it/s]
+Capturing dspark CUDA graphs (FULL):  15%|█▌        | 12/80 [00:00<00:02, 25.62it/s]
+Capturing dspark CUDA graphs (FULL):  19%|█▉        | 15/80 [00:00<00:02, 25.97it/s]
+Capturing dspark CUDA graphs (FULL):  22%|██▎       | 18/80 [00:00<00:02, 26.12it/s]
+Capturing dspark CUDA graphs (FULL):  26%|██▋       | 21/80 [00:00<00:02, 26.29it/s]
+Capturing dspark CUDA graphs (FULL):  30%|███       | 24/80 [00:00<00:02, 25.97it/s]
+Capturing dspark CUDA graphs (FULL):  34%|███▍      | 27/80 [00:01<00:02, 26.09it/s]
+Capturing dspark CUDA graphs (FULL):  38%|███▊      | 30/80 [00:01<00:01, 26.25it/s]
+Capturing dspark CUDA graphs (FULL):  41%|████▏     | 33/80 [00:01<00:01, 26.44it/s]
+Capturing dspark CUDA graphs (FULL):  45%|████▌     | 36/80 [00:01<00:01, 26.17it/s]
+Capturing dspark CUDA graphs (FULL):  49%|████▉     | 39/80 [00:01<00:01, 26.50it/s]
+Capturing dspark CUDA graphs (FULL):  52%|█████▎    | 42/80 [00:01<00:01, 26.77it/s]
+Capturing dspark CUDA graphs (FULL):  56%|█████▋    | 45/80 [00:01<00:01, 27.15it/s]
+Capturing dspark CUDA graphs (FULL):  60%|██████    | 48/80 [00:01<00:01, 27.21it/s]
+Capturing dspark CUDA graphs (FULL):  64%|██████▍   | 51/80 [00:01<00:01, 26.21it/s]
+Capturing dspark CUDA graphs (FULL):  68%|██████▊   | 54/80 [00:02<00:01, 25.41it/s]
+Capturing dspark CUDA graphs (FULL):  71%|███████▏  | 57/80 [00:02<00:00, 24.79it/s]
+Capturing dspark CUDA graphs (FULL):  75%|███████▌  | 60/80 [00:02<00:00, 24.53it/s]
+Capturing dspark CUDA graphs (FULL):  79%|███████▉  | 63/80 [00:02<00:00, 24.21it/s]
+Capturing dspark CUDA graphs (FULL):  82%|████████▎ | 66/80 [00:02<00:00, 24.15it/s]
+Capturing dspark CUDA graphs (FULL):  86%|████████▋ | 69/80 [00:02<00:00, 24.17it/s]
+Capturing dspark CUDA graphs (FULL):  90%|█████████ | 72/80 [00:02<00:00, 23.88it/s]
+Capturing dspark CUDA graphs (FULL):  94%|█████████▍| 75/80 [00:02<00:00, 24.08it/s]
+Capturing dspark CUDA graphs (FULL):  98%|█████████▊| 78/80 [00:03<00:00, 24.09it/s]
+Capturing dspark CUDA graphs (FULL): 100%|██████████| 80/80 [00:03<00:00, 25.36it/s]
+[aiter] Registering 553 cuda graph addresses
+[aiter] Registering 553 cuda graph addresses
+[aiter] Registering 553 cuda graph addresses
+[aiter] Registering 553 cuda graph addresses
+(Worker_TP3 pid=162) INFO 10-21 19:32:50 [model_runner.py:1127] Graph capturing finished in 78 secs, took 3.30 GiB
+(Worker_TP3 pid=162) INFO 10-21 19:32:50 [gpu_worker.py:971] CUDA graph pool memory: 3.3 GiB (actual), 4.78 GiB (estimated), difference: 1.48 GiB (44.7%).
+(Worker_TP3 pid=162) INFO 10-21 19:32:50 [gpu_worker.py:1034] Free memory on device (188.31/191.98 GiB) on startup. Desired GPU memory utilization is (0.9, 172.79 GiB). Actual usage is 126.18 GiB for consumed memory (weights + non-torch), 8.09 GiB for peak activation, and 3.3 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=37645736653` (35.06 GiB) to fit into requested memory, or `--kv-cache-memory=54317256192` (50.59 GiB) to fully utilize gpu memory. Current kv cache memory in use is 38.51 GiB.
+(Worker_TP0 pid=159) INFO 10-21 19:32:50 [model_runner.py:1127] Graph capturing finished in 78 secs, took 3.30 GiB
+(Worker_TP0 pid=159) INFO 10-21 19:32:50 [gpu_worker.py:971] CUDA graph pool memory: 3.3 GiB (actual), 4.78 GiB (estimated), difference: 1.48 GiB (44.7%).
+(Worker_TP0 pid=159) INFO 10-21 19:32:50 [gpu_worker.py:1034] Free memory on device (188.22/191.98 GiB) on startup. Desired GPU memory utilization is (0.9, 172.79 GiB). Actual usage is 126.23 GiB for consumed memory (weights + non-torch), 8.09 GiB for peak activation, and 3.3 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=37595405005` (35.01 GiB) to fit into requested memory, or `--kv-cache-memory=54166261248` (50.45 GiB) to fully utilize gpu memory. Current kv cache memory in use is 38.46 GiB.
+(Worker_TP1 pid=160) INFO 10-21 19:32:50 [model_runner.py:1127] Graph capturing finished in 78 secs, took 3.30 GiB
+(Worker_TP1 pid=160) INFO 10-21 19:32:50 [gpu_worker.py:971] CUDA graph pool memory: 3.3 GiB (actual), 4.78 GiB (estimated), difference: 1.48 GiB (44.7%).
+(Worker_TP1 pid=160) INFO 10-21 19:32:50 [gpu_worker.py:1034] Free memory on device (188.19/191.98 GiB) on startup. Desired GPU memory utilization is (0.9, 172.79 GiB). Actual usage is 126.24 GiB for consumed memory (weights + non-torch), 8.09 GiB for peak activation, and 3.3 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=37578627789` (35.0 GiB) to fit into requested memory, or `--kv-cache-memory=54115929600` (50.4 GiB) to fully utilize gpu memory. Current kv cache memory in use is 38.45 GiB.
+(Worker_TP2 pid=161) INFO 10-21 19:32:50 [model_runner.py:1127] Graph capturing finished in 78 secs, took 3.30 GiB
+(Worker_TP2 pid=161) INFO 10-21 19:32:50 [gpu_worker.py:971] CUDA graph pool memory: 3.3 GiB (actual), 4.78 GiB (estimated), difference: 1.48 GiB (44.7%).
+(Worker_TP2 pid=161) INFO 10-21 19:32:50 [gpu_worker.py:1034] Free memory on device (188.22/191.98 GiB) on startup. Desired GPU memory utilization is (0.9, 172.79 GiB). Actual usage is 126.23 GiB for consumed memory (weights + non-torch), 8.09 GiB for peak activation, and 3.3 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=37595405005` (35.01 GiB) to fit into requested memory, or `--kv-cache-memory=54166261248` (50.45 GiB) to fully utilize gpu memory. Current kv cache memory in use is 38.46 GiB.
+(Worker_TP3 pid=162) INFO 10-21 19:32:50 [jit_monitor.py:84] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(Worker_TP0 pid=159) INFO 10-21 19:32:50 [jit_monitor.py:84] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(Worker_TP1 pid=160) INFO 10-21 19:32:50 [jit_monitor.py:84] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(Worker_TP2 pid=161) INFO 10-21 19:32:50 [jit_monitor.py:84] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(EngineCore pid=96) INFO 10-21 19:32:50 [core.py:402] init engine (profile, create kv cache, warmup model) took 247.70 s
+[0;36m(RustFrontend pid=97)[0m [32mINFO[0m [90m10-21 19:32:52[0m [90m[transport.rs:379][0m bootstrapped engines connected [3mengine_count[0m[2m=[0m1
+(EngineCore pid=96) INFO 10-21 19:32:52 [vllm.py:1412] Resolved Engram configuration: EngramConfig(cpu_offload=True, embedding_across_dp=False, dp_shared_memory=False, use_thp=False)
+(MainProcess pid=7) INFO 10-21 19:32:52 [utils.py:551] Waiting for API servers to complete ...
+(EngineCore pid=96) INFO 10-21 19:32:52 [kernel.py:473] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['aiter', 'native'], fused_add_rms_norm=['aiter', 'native'], gelu_and_mul_sparse=['native'])
+(EngineCore pid=96) INFO 10-21 19:32:52 [compilation.py:317] Enabled custom fusions: norm_quant, act_quant, allreduce_rms, mla_dual_rms_norm
+[0;36m(RustFrontend pid=97)[0m [32mINFO[0m [90m10-21 19:32:52[0m [90m[routes.rs:127][0m Scale-out endpoints are disabled. Restart vllm serve with --enable-scale-out to enable them.
+[0;36m(RustFrontend pid=97)[0m [32mINFO[0m [90m10-21 19:32:52[0m [90m[server/src/lib.rs:212][0m starting vLLM server [3mmodel[0m[2m=[0m"deepseek-ai/DeepSeek-V4.1-Flash"
+[0;36m(RustFrontend pid=97)[0m [32mINFO[0m [90m10-21 19:32:52[0m [90m[server/src/lib.rs:324][0m OpenAI server is ready to accept requests [3mbind_address[0m[2m=[0m"0.0.0.0:8000" [3mscheme[0m[2m=[0m"http" [3mmodel[0m[2m=[0m"deepseek-ai/DeepSeek-V4.1-Flash"

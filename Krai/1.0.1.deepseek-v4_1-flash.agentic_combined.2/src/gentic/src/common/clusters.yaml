@@ -1,0 +1,51 @@
+# Where gentic runs: one entry per cluster. $GENTIC_CLUSTER picks one (default: hpe). Everything here is a
+# cluster fact; GPU-vendor facts (images, profilers, build targets) are in common/platforms.py.
+#
+#   platform   GPU vendor: nvidia or amd (common/platforms.py)
+#   gpu        the GPU model (prompts and knowledge-base tags)
+#   data_dir   large storage (Hugging Face cache, datasets, MLPerf results, gentic's big files); $GENTIC_DATA_DIR
+#              overrides it
+#   tools      host installs of the profilers, mounted read-only into the serving image (it has none); globs, the
+#              newest match wins; $GENTIC_<TOOL>_DIR overrides
+#   gpus       default GPUs per role on one node: the brain LLM, the quick benchmark server, micro-benchmarks
+#   mounts     host folders every container sees read-only at the same path (e.g. shared model weights that
+#              HF-cache entries link to)
+#   slurm      sbatch arguments of `benchmarking mlperf --slurm` and `gentic-auto --slurm` (one 8-GPU node);
+#              --slurm="..." replaces the ones of the same option, e.g. --slurm="-t 12:00:00"
+
+hpe:                                     # HPE cluster, 8x H200 nodes (sith1-8), Lustre
+  platform: nvidia
+  gpu: NVIDIA H200
+  data_dir: /hpelustre/krai/krai_gentic
+  tools:
+    nsys: /opt/nvidia/nsight-systems/*
+    ncu: /opt/nvidia/nsight-compute/*
+  gpus: {brain: "0,1,2,3", bench: "4", kernels: "5"}
+  slurm: [--comment=docker, -p, Research, -N, "1", -n, "1", -t, "1-00:00:00", --gpus-per-node=8,
+          --exclusive, --job-name=krai_g_hs]
+
+amd-mi:                                  # AMD MI325X node: the MLPerf data folder of the earlier AMD runs
+  platform: amd
+  gpu: AMD Instinct MI325X
+  data_dir: /mnt/llm_data/krai/krai-gentic
+  tools: {}                              # rocprofv3 / omniperf: not wired up yet
+  gpus: {brain: "0,1,2,3", bench: "4", kernels: "5"}
+  slurm: []
+
+xe9680:                                  # Dell XE9680, 8x MI300X (gfx942), one node, no Slurm; models are shared from
+  platform: amd                          # /mnt/llm_data/krai/models (an HF-cache entry links to them)
+  gpu: AMD Instinct MI300X
+  data_dir: /mnt/llm_data/krai/krai_gentic
+  tools: {}                              # rocprofv3 is in the serving image
+  gpus: {brain: "0,1,2,3,4,5,6,7", bench: "0,1,2,3,4,5,6,7", kernels: "7"}
+  mounts: [/mnt/llm_data/krai/models]
+  slurm: []
+
+# Template for a new cluster: copy, rename, fill in, then export GENTIC_CLUSTER=<name>.
+# mycluster:
+#   platform: nvidia
+#   gpu: NVIDIA B200
+#   data_dir: /scratch/krai_gentic
+#   tools: {nsys: /usr/local/cuda/nsight-systems-*, ncu: /usr/local/cuda/nsight-compute-*}
+#   gpus: {brain: "0,1,2,3", bench: "4", kernels: "5"}
+#   slurm: [-p, gpu, -N, "1", --gpus-per-node=8, -t, "1-00:00:00"]

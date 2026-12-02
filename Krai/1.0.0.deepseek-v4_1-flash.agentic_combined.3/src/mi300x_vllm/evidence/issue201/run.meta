@@ -1,0 +1,1 @@
+image=krai/vllm-openai-rocm-dsv41:frozen-20261023-c1fd5fa09d8f id=sha256:5ab290f2d59835b4d76341207977f7e12ee0cdaea0a2705a3ab7fc611a667cf8 gpu=7 out=/mnt/llm_data/krai/mlperf/sweeps/20261120/parity_issue201 args=--tests t1,t2,t3 --layers all --t2-experts all

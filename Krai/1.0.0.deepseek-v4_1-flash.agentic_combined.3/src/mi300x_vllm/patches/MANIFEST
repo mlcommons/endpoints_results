@@ -1,0 +1,5 @@
+# KEPT patches baked into the frozen image, applied in this order (from docker/frozen.lock).
+002-moe-a16w4-gfx942-gluon-dequant
+004-vllm-a16w4-pad128
+007-moe-a16w4-gfx942-decode-cfg
+005-moe-a16w4-gfx942-valu-shave

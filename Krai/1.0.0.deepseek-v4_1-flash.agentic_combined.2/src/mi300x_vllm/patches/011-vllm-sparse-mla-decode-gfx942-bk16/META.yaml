@@ -1,0 +1,32 @@
+id: 011-vllm-sparse-mla-decode-gfx942-bk16
+date: 2026-10-25
+author: hasith@krai.ai
+kind: kernel
+target_component: vllm v1/attention/ops/rocm_aiter_mla_sparse.py _rocm_sparse_attn_decode_ragged_triton launch (gfx942 path)
+what: >-
+  Superset of 010 (same file, so the two cannot be mounted separately): on non-gfx950, launch the sparse MLA decode
+  partial kernel with BLOCK_K=16 instead of 32 (32 was tuned on gfx950). Split heuristic unchanged.
+why: >-
+  On top of 010 (microbench/sparse_decode_bench.py, real dumped inputs): -22.1 % per 64-call step at 1086 rows, -19.0 %
+  at 720, and -11.7..-21.0 % at 84..540 rows (sliced). VGPR 254/274 -> 227/232, LDS 32 -> 16 KB. Forced split counts
+  were within 1-2 % of the heuristic at BLOCK_K=16 (1 split loses at 720 rows), so the heuristic stays.
+baseline_image_digest: sha256:e7d4d8643501172acc5e9a6fcc3739680359613c2904ec977cde9e721e798e82
+microbench:
+  baseline_us: "010: 1086 rows 42.6 ms / 720 rows 26.5 ms per 64-call step"
+  patched_us: "33.5 / 21.7 ms"
+  parity: "not bit-exact (summation order): max error 7.6e-3 of the row max (< 1e-2 bf16 gate), cosine >= 0.99999997, 0.03-0.05 % of elements > 2 bf16 ulps vs 010"
+fast_bench:
+  run_dir: "/mnt/llm_data/krai/mlperf/runs/fast_e2e011-{a,b}_C192 (scripts/e2e_ab_011_20261025.sh; A = 010, B = 011)"
+  per_stream_tok_s_delta: "+4.5 % (19.9 -> 20.8 server steady per-stream; gen 3598 -> 3760); client TPS 2750 -> 3017 (+9.7 %), interactivity 16.30 -> 17.91 (+9.9 %), TPOT median 46.0 -> 43.3 ms, TTFT median 738 -> 753 ms (noise), accept 3.56 -> 3.56, 0 failed both arms; 010 arm repeat-to-repeat spread ~3 %"
+verdict: KEPT                 # 2026-10-28: accuracy gate met on a full --mode both run with exactly this file + 012 (Kasun, runs/C256-20261026-110210: 1x TP4, 613 traj, inline 53.19 % >= 52.36, SWE-bench 197/200 = 98.5 %, OSL 840.0, AL 3.75, 0 failed); in the r2.0 image
+upstream:
+  fork: ishara0925/vllm
+  branch: hasith/sparse-mla-decode-gfx942 @ d154cb320f (rebased on vllm main 602811546b; identical change to 26a63e7839)
+  pr: "https://github.com/vllm-project/vllm/pull/64857"
+  status: open (public since 2026-10-31)
+notes: >-
+  Layering (r2.0): applied after 012-vllm-persistent-row-buffers. files/ is 011's own patch.diff applied on top of 012's copy of
+  rocm_aiter_mla_sparse.py (byte-identical to the file Kasun validated, work/memdiag/merged011), so it carries 012's 8-line
+  reserve_candidate_scores hunk and needs 012 in the stack. The standalone (pre-012) file is kept in orig/ (not shipped).
+  Changes numerics at bf16-rounding level, so keeping it needs acceptance length unchanged in the e2e A/B and inline
+  accuracy within the gate on the next full runs. If kept, it replaces 010 in MANIFEST (same file).

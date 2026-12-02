@@ -1,0 +1,80 @@
+# MLPerf Endpoints v1.0 Agentic Inference — client config template (MI300X)
+# Placeholders: 256 (concurrency), 1226 (multiple of 613), 100
+# Based on examples/10_Agentic_Inference/dsv4_agentic_benchmark.yaml + the H200 reference
+# (shared/src/gentic/.../mlperf_dsv41f_long_endpoints.yaml).
+# RULES: model_params and the agentic_inference flags below are fixed by the benchmark —
+# do not add, remove, or change any sampling parameter or thinking flag.
+
+name: "endpoint-dsv41f-agentic-inference-benchmark-mi300x8"
+version: "1.0"
+type: "online"
+
+submission_ref:
+  model: deepseek-ai/DeepSeek-V4.1-Flash
+  ruleset: mlperf-endpoints-v1.0-2026-10-C1-A
+
+model_params:
+  name: "deepseek-ai/DeepSeek-V4.1-Flash"
+  # Reference tokenizer: the approved checkpoint's own tokenizer (pinned local copy, see PROVENANCE.md there).
+  tokenizer_name: "/tokenizer"   # fast_bench mounts TOK_DIR (pinned copy of the approved checkpoint tokenizer) at /tokenizer
+  temperature: 1.0
+  top_k: 0
+  top_p: 0.95
+  max_new_tokens: 8192
+  streaming: "on"
+  chat_template_kwargs:
+    thinking: true
+    reasoning_effort: max
+
+datasets:
+  - name: agentic_combined
+    type: performance
+    path: /data/dataset.jsonl
+    accuracy_config:
+      eval_method: agentic_inference_inline # required benchmark default
+      num_repeats: 1
+    agentic_inference:
+      turn_timeout_s: 86400.0
+      enable_salt: true # required benchmark default
+      inject_tool_delay: true
+      num_trajectories_to_issue: 1226 # positive integer multiple of 613
+      # Required 'false' for submissions; 'true' only for fast dev loops (run then NOT submittable).
+      stop_issuing_on_first_user_complete: false
+  - name: swe_bench # only runs with --mode both or --mode acc
+    type: accuracy
+    accuracy_config:
+      eval_method: swe_bench_scorer
+      num_repeats: 1
+      extras:
+        swebench_service_url: "http://localhost:18080"
+        swebench_service_auth_token: "${SWEBENCH_SERVICE_AUTH_TOKEN:-}"
+        subset: verified
+        split: test
+        num_instances: 200       # required value for official submissions
+        workers: 100        # mini-swe-agent parallelism (H200 used 100)
+        max_eval_workers: 100
+        service_timeout_s: 86400
+        poll_interval_s: 5
+        # NOTE: no swebench_template key — DeepSeek submissions must omit it.
+
+settings:
+  runtime:
+    # Seed set A, cohort 2026-10-C1 (endpoints_policies/seedset.yaml). Mandatory, same on every point.
+    scheduler_random_seed: 10487924139932647040
+    dataloader_random_seed: 586478644936801402
+
+  load_pattern:
+    type: agentic_inference
+    target_concurrency: 256
+
+  client:
+    warmup_connections: 0
+    max_idle_time: 0.5
+    worker_initialization_timeout: 600.0   # 60 s default was too short for the 4-replica layout's worker start-up
+
+endpoint_config:
+  endpoints:
+    - "http://localhost:9000"
+  api_type: openai
+
+report_dir: /results

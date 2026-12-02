@@ -1,0 +1,35 @@
+variables:
+  MODE:
+    value: perf
+  SLURM_NODES:
+    type: integer
+    value: 6
+  CONCURRENCY:
+    type: integer
+    value: 18432
+  DATASET_REPEATS:
+    type: integer
+    value: 144
+  NUM_TRAJECTORIES:
+    type: integer
+    value: ${{ variables.DATASET_REPEATS * 613 }}
+  SLURM_TIME:
+    value: 05:00:00
+  AGG_CACHE_ROOT:
+    value: ${{ variables.WORK_DIR }}/build/disagg_reproducibility_1103/cache/agg-centml-rubin-vllm-dsv41-rubin-disagg-1103
+  SERVER_ENV_YAML:
+    value: ${{ variables.RECIPE_DIR }}/point_18432/server-env.yaml
+  DYNAMO_ENV_YAML:
+    value: ${{ variables.RECIPE_DIR }}/point_18432/dynamo_env.yaml
+  ENDPOINT_ENV_YAML:
+    value: ${{ variables.RECIPE_DIR }}/point_18432/endpoint_env.yaml
+  ENDPOINT_CONFIG:
+    value: ${{ variables.RECIPE_DIR }}/point_18432/client.yaml
+  VLLM_ARGS:
+    value: --served-model-name deepseek-ai/DeepSeek-V4.1-Flash --reasoning-parser None --tokenizer-mode deepseek_v41 --language-model-only
+      --enable-logging-iteration-details --tensor-parallel-size 1 --enable-expert-parallel --attention-config '{"backend":"FLASHMLA_MEGA_ATTN_DSV41","indexer_kv_dtype":"mxfp4","indexer_sparse_logits":true}'
+      --kv-cache-dtype fp8_ds_mla --engram-config '{"cpu_offload":true,"embedding_across_dp":true,"dp_shared_memory":false,"use_thp":true}'
+      --kernel-config '{"moe_backend":"deep_gemm_mega_moe"}' --compilation-config '{"mode":"VLLM_COMPILE","cudagraph_mode":"FULL_AND_PIECEWISE","cudagraph_decoder_replay":true,"decoder_replay_trim_threshold":768,"cudagraph_capture_sizes":[6,12,18,24,30,36,48,60,72,96,120,144,192,240,288,384,480,576,768,1020,1260,1536,1800,2046,2280,2520,2700,2880,3072,3330,3600,4092,4608,5124,5640,6144,6654,7164,7680,8190]}'
+      --max-cudagraph-capture-size 8190 --max-num-batched-tokens 8190 --max-num-seqs 768 --data-parallel-size 4 --data-parallel-rank
+      "$AGG_LOCAL_RANK" --device-ids "$AGG_LOCAL_RANK" --data-parallel-address "$NODE_IP" --data-parallel-rpc-port 29550 --speculative-config
+      '{"method":"dspark","num_speculative_tokens":5,"draft_sample_method":"probabilistic","rejection_sample_method":"block","enable_adaptive_verification":false}'

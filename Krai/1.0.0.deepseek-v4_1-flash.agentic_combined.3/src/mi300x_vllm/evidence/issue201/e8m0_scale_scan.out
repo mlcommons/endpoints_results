@@ -1,0 +1,10 @@
+scale dtypes: {'F8_E8M0': 47232}
+tensors: {'layers': 46080, 'mtp': 1152}
+layers: values=16,986,931,200 min_code=117 max_code=127 below3=0 above222=0 code255(NaN)=0
+mtp: values=424,673,280 min_code=115 max_code=128 below3=0 above222=0 code255(NaN)=0
+  layers w1: min=117 max=125 n=5,662,310,400
+  layers w2: min=117 max=127 n=5,662,310,400
+  layers w3: min=119 max=126 n=5,662,310,400
+  mtp w1: min=115 max=124 n=141,557,760
+  mtp w2: min=115 max=128 n=141,557,760
+  mtp w3: min=115 max=125 n=141,557,760

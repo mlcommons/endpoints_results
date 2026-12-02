@@ -1,0 +1,16 @@
+= Weight transformation: gpt-oss-120b to FP8 (post-training quantization)
+
+Rules §2.9.3: post-training quantization using only the published MLPerf calibration set.
+
+* Starting point: `openai/gpt-oss-120b` as published (MXFP4 MoE experts, BF16 elsewhere), downloaded from the
+  MLCommons storage with md5 checks (`src/vllm/scripts/mlc_download.sh`).
+* Tool: AMD Quark 0.12.post1, example `quantize_quark.py` (Quark `release/0.12`), run by
+  `src/vllm/scripts/quantize_fp8.sh` in the `vllm/vllm-openai-rocm:v0.31.0` image. `src/vllm/scripts/patch_quark_mlperf_calib.py`
+  replaces Quark's calibration dataloader with one that reads the MLPerf calibration parquet.
+* Calibration data: all 1,024 pre-tokenized prompts of the MLPerf gpt-oss-120b calibration set
+  `acc/calibration_unique_sampled1024.parquet` (md5 `3455fea2a2afceb69bdabace1ea90714`). No other data.
+* Scheme: weights fp8_e4m3 per_tensor static, input activations fp8_e4m3 per_tensor static (PerTensorMinMaxObserver), on MoE experts and attention q/k/v/o projections.
+* Kept in BF16: the MoE router and lm_head.
+* KV cache: stored in FP8 e4m3 by vLLM (`--kv-cache-dtype fp8`) with scale 1.0 (the checkpoint has no KV-cache scales; attention q and softmax-probability scales are also 1.0).
+* Output: a Hugging Face format Quark checkpoint, served with `--quantization quark`.
+* Every component of the original checkpoint is kept; no pruning, no fine-tuning.

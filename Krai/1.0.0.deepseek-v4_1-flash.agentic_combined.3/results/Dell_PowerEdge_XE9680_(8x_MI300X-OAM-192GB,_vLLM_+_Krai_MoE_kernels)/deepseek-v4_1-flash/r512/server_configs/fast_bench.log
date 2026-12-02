@@ -1,0 +1,20 @@
+[07:43:56] fast_bench tag=full-c512-tp2x4-haproxy C=512 TP=2 DP=1 replicas=4 router=1 GPUs=0,1,2,3,4,5,6,7 run_dir=/mnt/llm_data/krai/mlperf/runs/fast_full-c512-tp2x4-haproxy_C512
+[07:43:56] FULL run: template=bench_config.yaml.template mode=both trajectories=2452 swebench_workers=100
+[prewarm] page cache: 475 / 475 GiB (100%)
+[prewarm] already warm
+[07:43:56] starting vllm-fast-0 (GPUs 0,1, port 9001)
+[07:43:56] starting vllm-fast-1 (GPUs 2,3, port 9002)
+[07:43:57] starting vllm-fast-2 (GPUs 4,5, port 9003)
+[07:43:57] starting vllm-fast-3 (GPUs 6,7, port 9004)
+[08:01:37] server ready after 1060 s
+[08:01:40] router (haproxy) healthy on :9000 (4 upstream(s) by X-Session-ID)
+[08:01:40] net baseline: mean 0.0007 s over 20 probes
+[preflight] health OK
+[preflight] tokenizer dir OK (/mnt/llm_data/krai/models/DeepSeek-V4.1-Flash-tokenizer)
+[preflight] client image OK
+[preflight] warm request OK: finish=tool_calls tool_calls=1 completion_tokens=61
+[preflight] warm request latency 0.6 s
+[preflight] READY
+[08:01:40] client start (timeout 28800s)
+[13:04:32] client done
+[13:04:33] summary in /mnt/llm_data/krai/mlperf/runs/fast_full-c512-tp2x4-haproxy_C512/summary.txt; row appended to /home/hasith/MLperf_Endpoints/docs/tp4_experiment_log.md

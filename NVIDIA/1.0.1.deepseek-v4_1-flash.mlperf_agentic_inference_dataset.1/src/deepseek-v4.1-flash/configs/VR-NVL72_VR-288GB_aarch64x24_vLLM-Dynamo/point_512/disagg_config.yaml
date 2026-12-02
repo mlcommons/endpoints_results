@@ -1,0 +1,62 @@
+variables:
+  MODE:
+    value: perf
+  PREFILL_WORKERS:
+    type: integer
+    value: 2
+  PREFILL_GPUS_PER_WORKER:
+    type: integer
+    value: 2
+  DECODE_WORKERS:
+    type: integer
+    value: 1
+  DECODE_GPUS_PER_WORKER:
+    type: integer
+    value: 16
+  SLURM_NODES:
+    type: integer
+    value: 5
+  CONCURRENCY:
+    type: integer
+    value: 512
+  DATASET_REPEATS:
+    type: integer
+    value: 20
+  NUM_TRAJECTORIES:
+    type: integer
+    value: ${{ variables.DATASET_REPEATS * 613 }}
+  COMMON_SERVER_ENV_YAML:
+    value: ${{ variables.RECIPE_DIR }}/point_512/common-server-env.yaml
+  PREFILL_ENV_YAML:
+    value: ${{ variables.RECIPE_DIR }}/point_512/prefill-env.yaml
+  DECODE_ENV_YAML:
+    value: ${{ variables.RECIPE_DIR }}/point_512/decode-env.yaml
+  DYNAMO_ENV_YAML:
+    value: ${{ variables.RECIPE_DIR }}/point_512/dynamo_env.yaml
+  ENDPOINT_ENV_YAML:
+    value: ${{ variables.RECIPE_DIR }}/point_512/endpoint_env.yaml
+  ENDPOINT_CONFIG:
+    value: ${{ variables.RECIPE_DIR }}/point_512/client.yaml
+  SLURM_TIME:
+    value: 05:00:00
+  PREFILL_VLLM_ARGS:
+    value: --kv-transfer-config '{"kv_connector":"NixlPushConnector","kv_role":"kv_both","kv_load_failure_policy":"fail","kv_buffer_device":"cuda","kv_connector_extra_config":{"backends":["UCX"],"enforce_handshake_compat":false,"kv_lease_duration":120}}'
+      --served-model-name deepseek-ai/DeepSeek-V4.1-Flash --language-model-only --tokenizer-mode deepseek_v41 --reasoning-parser
+      None --kv-cache-dtype fp8 --max-model-len 1048576 --tensor-parallel-size 1 --enable-expert-parallel --enable-cumem-allocator
+      --no-enable-extensible-kv-cache --attention-config '{"backend":"FLASHMLA_MEGA_ATTN_DSV41","indexer_kv_dtype":"mxfp4","indexer_sparse_logits":true}'
+      --engram-config '{"cpu_offload":true,"embedding_across_dp":true,"use_thp":false}' --speculative-config '{"method":"dspark","num_speculative_tokens":5,"draft_sample_method":"probabilistic","enable_adaptive_verification":false,"rejection_sample_method":"block"}'
+      --prefill-schedule-interval 2 --gpu-memory-utilization 0.95 --kernel-config '{"enable_flashinfer_autotune":true,"moe_backend":"deep_gemm_mega_moe","sparse_indexer_topk_backend":"deep_select"}'
+      --compilation-config '{"mode":"VLLM_COMPILE","cudagraph_mode":"FULL_AND_PIECEWISE","cudagraph_capture_sizes":[6,12,18,24,30,36,48,60,72,96,120,144,192,240,288,384,480,576,768,1020,1536,2046],"decoder_replay_cudagraph_capture_sizes":[6,12,18,24,30,36,48,60,72,96,120,144,192,240,288,384,480,576,768,1020,1536,2048],"max_cudagraph_capture_size":2046}'
+      --max-num-seqs 64 --max-num-batched-tokens 32768 --long-prefill-token-threshold 8192 --prefix-cache-retention-interval
+      32768 --enable-logging-iteration-details
+  DECODE_VLLM_ARGS:
+    value: --kv-transfer-config '{"kv_connector":"NixlPushConnector","kv_role":"kv_consumer","kv_load_failure_policy":"fail","kv_buffer_device":"cuda","kv_connector_extra_config":{"backends":["UCX"],"enforce_handshake_compat":false,"kv_lease_duration":120}}'
+      --served-model-name deepseek-ai/DeepSeek-V4.1-Flash --language-model-only --tokenizer-mode deepseek_v41 --kv-cache-dtype
+      fp8 --max-model-len 1048576 --tensor-parallel-size 1 --enable-expert-parallel --enable-cumem-allocator --no-enable-extensible-kv-cache
+      --attention-config '{"backend":"FLASHMLA_MEGA_ATTN_DSV41","indexer_kv_dtype":"mxfp4","indexer_sparse_logits":true}'
+      --engram-config '{"cpu_offload":false,"embedding_across_dp":true,"use_thp":false}' --speculative-config '{"method":"dspark","num_speculative_tokens":5,"draft_sample_method":"probabilistic","enable_adaptive_verification":false,"rejection_sample_method":"block"}'
+      --prefill-schedule-interval 2 --gpu-memory-utilization 0.95 --kernel-config '{"enable_flashinfer_autotune":true,"moe_backend":"deep_gemm_mega_moe","sparse_indexer_topk_backend":"deep_select"}'
+      --enable-eplb --eplb-config '{"communicator":"symm_mem","num_redundant_experts":16,"window_size":1000,"step_interval":3000,"use_async":true,"log_balancedness":false,"log_balancedness_interval":3000}'
+      --no-enable-prefix-caching --max-num-seqs 64 --max-num-batched-tokens 640 --max-async-kv-loads-per-step 6 --compilation-config
+      '{"cudagraph_mode":"FULL_DECODE_ONLY","max_cudagraph_capture_size":384,"cudagraph_capture_sizes":[6,12,18,24,30,36,42,48,54,60,66,72,78,84,90,96,102,108,114,120,126,132,138,144,150,156,162,168,174,180,186,192,198,204,210,216,222,228,234,240,246,252,258,264,270,276,282,288,294,300,306,312,318,324,330,336,342,348,354,360,366,372,378,384]}'
+      --enable-logging-iteration-details

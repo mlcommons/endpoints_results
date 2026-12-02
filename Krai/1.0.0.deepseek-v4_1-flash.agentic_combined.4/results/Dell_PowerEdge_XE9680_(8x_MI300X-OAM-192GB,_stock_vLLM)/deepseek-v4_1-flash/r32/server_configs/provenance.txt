@@ -1,0 +1,42 @@
+host: xe9680-3   started (UTC): 2026-10-21T19:33:05Z
+containers: dsv41-kasun-gpu0-7-r0 dsv41-kasun-gpu0-7-r1
+image: vllm/vllm-openai-rocm:nightly-rocm100-5555a2d8f7116b2b4877f66516f4128176cf722a@sha256:e7d4d8643501172acc5e9a6fcc3739680359613c2904ec977cde9e721e798e82  image_id: sha256:9047f7a6e7563b3e0320d826ce8045dd482a4f8743c631faa46e622a77e6dbd4
+vllm 0.31.1rc1.dev376+g5555a2d8f torch 2.12.0+rocm10.0.0 hip 7.15.26333
+layout: tp=4 dp=2 gpus_used=8 gpus_installed=8
+server args: serve /models/DeepSeek-V4.1-Flash --served-model-name deepseek-ai/DeepSeek-V4.1-Flash --host 0.0.0.0 --port 8000 --tensor-parallel-size 4 --engram-config {"cpu_offload":true} --language-model-only --tokenizer-mode deepseek_v41 --tool-call-parser deepseek_v41 --enable-auto-tool-choice --reasoning-parser deepseek_v41 --moe-backend aiter --gpu-memory-utilization 0.9 --speculative-config {"method":"dspark","num_speculative_tokens":5,"draft_sample_method":"probabilistic","rejection_sample_method":"block","enable_adaptive_verification":false} --max-model-len 1048576 --max-num-seqs 1024 --max-cudagraph-capture-size 1024 --max-num-batched-tokens 8192 --no-swa-bounded-replay --compilation-config {"cudagraph_mode":"FULL_DECODE_ONLY"} --disable-uvicorn-access-log
+--- GPUs (rocm-smi):
+GPU[0]		: Max Graphics Package Power (W): 750.0
+GPU[1]		: Max Graphics Package Power (W): 750.0
+GPU[2]		: Max Graphics Package Power (W): 750.0
+GPU[3]		: Max Graphics Package Power (W): 750.0
+GPU[4]		: Max Graphics Package Power (W): 750.0
+GPU[5]		: Max Graphics Package Power (W): 750.0
+GPU[6]		: Max Graphics Package Power (W): 750.0
+GPU[7]		: Max Graphics Package Power (W): 750.0
+GPU[0]		: GPU Memory Allocated (VRAM%): 93
+GPU[1]		: GPU Memory Allocated (VRAM%): 93
+GPU[2]		: GPU Memory Allocated (VRAM%): 93
+GPU[3]		: GPU Memory Allocated (VRAM%): 93
+GPU[4]		: GPU Memory Allocated (VRAM%): 93
+GPU[5]		: GPU Memory Allocated (VRAM%): 93
+GPU[6]		: GPU Memory Allocated (VRAM%): 93
+GPU[7]		: GPU Memory Allocated (VRAM%): 93
+GPU[0]		: Card SKU: 		M3000100
+GPU[1]		: Card SKU: 		M3000100
+GPU[2]		: Card SKU: 		M3000100
+GPU[3]		: Card SKU: 		M3000100
+GPU[4]		: Card SKU: 		M3000100
+GPU[5]		: Card SKU: 		M3000100
+GPU[6]		: Card SKU: 		M3000100
+GPU[7]		: Card SKU: 		M3000100
+--- driver: 6.10.5
+--- checkpoint revision (hf download metadata): dba1be0a40aa45a94ad051997016db3960a90277
+--- dataset sha256: 1beb24c882122df96571cf11b390acbea388944038bc55c78b891475459014ae
+--- client tokenizer:
+tokenizer.json: OK
+tokenizer_config.json: OK
+chat_template.jinja: OK
+LICENSE: OK
+--- client: inference_endpoint d3c57f2eba127c819e5a8fd83101d9e5f4e15fce
+client start (UTC): 2026-10-21T19:33:10Z
+client exit 0, finished (UTC): 2026-10-21T23:33:56Z

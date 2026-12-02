@@ -1,0 +1,36 @@
+# Base vLLM server config for DeepSeek-V4.1-Flash on 8× MI300X (gfx942).
+# Every experiment config inherits these values and overrides specific keys.
+#
+# Serve command: vllm serve deepseek-ai/DeepSeek-V4.1-Flash \
+#   --revision dba1be0a40aa45a94ad051997016db3960a90277 <flags below>
+
+image: vllm/vllm-openai-rocm:nightly-rocm100-5555a2d8f7116b2b4877f66516f4128176cf722a
+model: deepseek-ai/DeepSeek-V4.1-Flash
+revision: dba1be0a40aa45a94ad051997016db3960a90277
+port: 9000
+
+env:
+  VLLM_ROCM_USE_AITER: "1"
+  VLLM_ROCM_USE_AITER_MOE: "1"
+  VLLM_USE_BREAKABLE_CUDAGRAPH: "0"   # piecewise capture segfaults on gfx942
+  SAFETENSORS_FAST_GPU: "1"
+  HIP_FORCE_DEV_KERNARG: "1"
+  OMP_NUM_THREADS: "1"                # 40 OMP threads/worker at TP4 made load_weights ~1,965 s instead of ~90 s
+  VLLM_ENGINE_READY_TIMEOUT_S: "2700"
+
+serve_flags:
+  tokenizer-mode: deepseek_v41
+  tool-call-parser: deepseek_v41
+  reasoning-parser: deepseek_v41
+  enable-auto-tool-choice: true
+  language-model-only: true
+  tensor-parallel-size: 8
+  enable-expert-parallel: true
+  moe-backend: aiter
+  no-swa-bounded-replay: true
+  gpu-memory-utilization: 0.9
+  max-num-seqs: 1024
+  max-num-batched-tokens: 8192
+  compilation-config: '{"cudagraph_mode":"FULL_DECODE_ONLY"}'
+  disable-log-requests: true
+  port: 9000

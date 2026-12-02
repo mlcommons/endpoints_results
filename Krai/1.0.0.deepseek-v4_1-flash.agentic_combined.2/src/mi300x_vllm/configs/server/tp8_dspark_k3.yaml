@@ -1,0 +1,24 @@
+# EXPERIMENT: tp8-dspark-k3
+# DSpark speculative decoding with k=3 (down from k=5).
+# Hypothesis: k=5 may over-speculate at high concurrency, wasting compute on
+# rejected tokens. k=3 reduces verification overhead and may improve
+# throughput at C128+ while acceptance rate stays high.
+#
+# Branch: exp/tp8-dspark-k3
+# Compare against: exp/tp8-engram-offload (k=5)
+
+extends: base.yaml
+
+delta:
+  serve_flags:
+    engram-config: '{"cpu_offload":true}'
+    enable-prefix-caching: true
+    async-scheduling: true
+    speculative-config: >-
+      {"method":"dspark",
+       "revision":"dba1be0a40aa45a94ad051997016db3960a90277",
+       "num_speculative_tokens":3,
+       "draft_sample_method":"probabilistic",
+       "rejection_sample_method":"block",
+       "enable_adaptive_verification":false,
+       "disable_eagle_block_drop":true}

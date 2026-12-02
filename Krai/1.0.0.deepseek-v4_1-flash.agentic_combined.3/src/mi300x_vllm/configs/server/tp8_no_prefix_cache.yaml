@@ -1,0 +1,25 @@
+# EXPERIMENT: tp8-no-prefix-cache
+# Disable prefix caching (RadixAttention).
+# The agentic workload has long shared system prompts across turns — prefix
+# caching should help. This config measures the baseline without it.
+# Also tests whether the MLCommons benchmark auditors require prefix caching
+# to be disabled for a "fair" comparison (some policies prohibit it).
+#
+# Branch: exp/tp8-no-prefix-cache
+# Compare against: exp/tp8-engram-offload
+
+extends: base.yaml
+
+delta:
+  serve_flags:
+    engram-config: '{"cpu_offload":true}'
+    # enable-prefix-caching intentionally omitted (defaults to false)
+    async-scheduling: true
+    speculative-config: >-
+      {"method":"dspark",
+       "revision":"dba1be0a40aa45a94ad051997016db3960a90277",
+       "num_speculative_tokens":5,
+       "draft_sample_method":"probabilistic",
+       "rejection_sample_method":"block",
+       "enable_adaptive_verification":false,
+       "disable_eagle_block_drop":true}

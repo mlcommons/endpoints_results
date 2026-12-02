@@ -1,0 +1,114 @@
+--- a/vllm/v1/attention/ops/rocm_aiter_mla_sparse.py	2026-10-26 07:46:16.553731986 +0000
++++ b/vllm/./v1/attention/ops/rocm_aiter_mla_sparse.py	2026-10-26 07:11:39.431837795 +0000
+@@ -1162,6 +1162,14 @@
+                     torch.float32,
+                 ),
+             )
++        if candidate_write and candidate_block_size > 0:
++            from vllm.model_executor.kernels.attention.dsa.candidate_blocks import (
++                reserve_candidate_scores,
++            )
++
++            nblocks = (max_model_len + candidate_block_size - 1) // candidate_block_size
++            reserve_candidate_scores(decode_rows * nblocks, hidden_states.device)
++
+         # Transient logits tensor peak memory, produced by
+         # rocm_fp8_mqa_logits (prefill) and rocm_fp8_paged_mqa_logits
+         # (decode). Prefill logits are bounded by
+--- a/vllm/v1/worker/gpu/sample/sampler.py	2026-10-26 07:46:17.437714059 +0000
++++ b/vllm/./v1/worker/gpu/sample/sampler.py	2026-10-26 07:11:39.435837714 +0000
+@@ -84,6 +84,14 @@
+         )
+         self.needs_logits_processing = np.zeros(max_num_reqs, dtype=bool)
+         self.num_speculative_tokens = num_speculative_tokens
++        # Logits processing works on an fp32 copy sized by the step's rows. A fresh
++        # copy per step outgrows the allocator's cached blocks while the batch ramps
++        # up, so the copies are taken from one buffer sized for the largest step.
++        self._fp32_logits = torch.empty(
++            (max_num_reqs * (1 + num_speculative_tokens), vocab_size),
++            dtype=torch.float32,
++            device=device,
++        )
+         self.return_sampling_mask = return_sampling_mask
+         self.use_flashinfer = (
+             not return_sampling_mask and flashinfer_sampler_supported()
+@@ -238,8 +246,11 @@
+         if not np.any(self.needs_logits_processing[idx_mapping_np]):
+             return logits
+ 
+-        # Copy logits to a new FP32 tensor.
+-        logits = torch.empty_like(logits, dtype=torch.float32).copy_(logits)
++        rows, width = logits.shape
++        if rows <= self._fp32_logits.shape[0] and width == self._fp32_logits.shape[1]:
++            logits = self._fp32_logits[:rows].copy_(logits)
++        else:
++            logits = torch.empty_like(logits, dtype=torch.float32).copy_(logits)
+ 
+         ctx = LogitsContext(
+             expanded_idx_mapping=expanded_idx_mapping,
+--- a/vllm/model_executor/kernels/attention/dsa/candidate_blocks.py	2026-10-26 07:46:15.737748534 +0000
++++ b/vllm/./model_executor/kernels/attention/dsa/candidate_blocks.py	2026-10-26 07:12:22.126970299 +0000
+@@ -138,6 +138,54 @@
+     )
+ 
+ 
++_SCORES_KEY = "dsa_candidate_block_scores"
++
++
++def reserve_candidate_scores(max_elems: int, device: torch.device) -> None:
++    """Pin the block-scores buffer in the workspace while it is still unlocked.
++
++    ``select_candidate_blocks`` scores every row of every step; sized by the
++    live decode rows, a fresh tensor per step outgrows the allocator's cached
++    blocks while the batch ramps up and the outgrown copies pile up in
++    reserved memory. One buffer sized for the largest step avoids that.
++    """
++    from vllm.v1.worker.workspace import current_workspace_manager
++
++    current_workspace_manager().get_persistent_resource(
++        _SCORES_KEY,
++        lambda: torch.empty((max_elems,), dtype=torch.float32, device=device),
++    )
++
++
++class _NotReserved(Exception):
++    pass
++
++
++def _scores_buffer(logits: torch.Tensor, rows: int, nblocks: int) -> torch.Tensor:
++    from vllm.v1.worker.workspace import (
++        current_workspace_manager,
++        is_workspace_manager_initialized,
++    )
++
++    if is_workspace_manager_initialized():
++
++        def missing() -> torch.Tensor:
++            raise _NotReserved
++
++        try:
++            buf = current_workspace_manager().get_persistent_resource(_SCORES_KEY, missing)
++        except (_NotReserved, AssertionError):
++            buf = None  # no profiling pass reserved the buffer (locked or not)
++        if (
++            buf is not None
++            and buf.device == logits.device
++            and buf.dtype == logits.dtype
++            and buf.numel() >= rows * nblocks
++        ):
++            return buf[: rows * nblocks].view(rows, nblocks)
++    return logits.new_empty((rows, nblocks))
++
++
+ def select_candidate_blocks(
+     logits: torch.Tensor,
+     row_ks: torch.Tensor | None,
+@@ -160,7 +208,7 @@
+         out.fill_(-1)
+         return
+     nblocks = triton.cdiv(width, block_size)
+-    scores = logits.new_empty((rows, nblocks))
++    scores = _scores_buffer(logits, rows, nblocks)
+     _block_scores_kernel[(rows, triton.cdiv(nblocks, 128))](
+         logits,
+         row_ks,

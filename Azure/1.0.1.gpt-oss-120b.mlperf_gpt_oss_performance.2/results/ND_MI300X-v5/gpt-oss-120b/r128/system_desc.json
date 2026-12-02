@@ -1,0 +1,55 @@
+{
+  "submitter_org_names": "Azure",
+  "system_name": "ND MI300X-v5",
+  "shortened_system_name": "ND MI300X-v5",
+  "division": "Standardized",
+  "system_availability_status": "Available",
+  "availability_url": "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/ndmi300xv5-series",
+  "system_size": "8 accelerators",
+  "system_node_ensemble_count": 1,
+  "system_node_ensemble_total": 1,
+  "serving_framework": "vLLM 0.31.0 (image vllm/vllm-openai-rocm@sha256:749f6f3f944f12af49966ac523c1f8573e4b229594b541954bd5f879b4496b1f)",
+  "node_types": [
+    {
+      "system_node_ensemble_id": 0,
+      "number_of_nodes": 1,
+      "host_processor_model_name": "Intel(R) Xeon(R) Platinum 8480C",
+      "host_processors_per_node": 2,
+      "host_processor_core_count": 48,
+      "host_memory_capacity": "1.8 TiB",
+      "host_memory_configuration": "1,850 GiB VM memory per Azure specification; physical host DIMM count, capacity, type and speed are undisclosed by the VM.",
+      "accelerator_info": [
+        {
+          "accelerator_model_name": "AMD Instinct MI300X VF",
+          "accelerators_per_node": 8,
+          "accelerator_memory_capacity": "191 GB",
+          "accelerator_memory_type": "HBM3",
+          "accelerator_interconnect": "AMD Infinity Fabric, fully connected 8-GPU mesh",
+          "accelerator_host_interconnect": "PCIe Gen5 x16"
+        }
+      ],
+      "host_network_card_count": "8: 8x Mellanox ConnectX Family mlx5Gen Virtual Function (1 port)",
+      "host_networking": "Ethernet (client runs on the same node)",
+      "host_storage_capacity": "32.0 TB in 10 drives",
+      "host_storage_type": "NVMe SSD",
+      "cooling": "air-cooled",
+      "inference_backend": "ROCm 7.2.3 (in the vLLM image)",
+      "driver": "amdgpu 6.8.5",
+      "operating_system": "Ubuntu 22.04.5 LTS (kernel 5.15.0-1073-azure)",
+      "filesystem": "xfs",
+      "container_link": "vllm/vllm-openai-rocm@sha256:749f6f3f944f12af49966ac523c1f8573e4b229594b541954bd5f879b4496b1f",
+      "sw_notes": "Same-host localhost TCP via Linux loopback, zero physical network hops. No benchmark-time baseline was captured. Supplemental standalone TCP echo RTT measured 2026-10-30T21:02:54.319555+00:00: mean 0.034468 ms, p90 0.038971 ms. Post-upgrade measurement, not historical vLLM HTTP latency; see docs/loopback_baseline.json and docs/software_disclosure.md. Serving recipe and optimization code provided by MangoBoost, adapted for Azure ND MI300X-v5. See docs/software_disclosure.md for attribution and software-stack details."
+    }
+  ],
+  "disaggregated": false,
+  "endpoint_url": "http://localhost:8000/v1/completions and up, one port per vLLM server (8000-8007 for 8 TP1 servers, 8000 for one TP8 server); client and servers on the same node",
+  "node_config": "1 node, 8x AMD Instinct MI300X, vLLM servers started by run_benchmark.sh: per point either 8 servers with TP=1 (one per GPU, each bound to its GPU's NUMA node) or 1 server with TP=8 (see config_summary)",
+  "max_supported_concurrency": 4096,
+  "tensor_parallel": 8,
+  "pipeline_parallel": 1,
+  "expert_parallel": 1,
+  "data_parallel": 1,
+  "batch": 1792,
+  "config_summary": "TP8 PP1 EP1 DP1",
+  "config_summary_notes": "This point: 1 vLLM server(s) with TP=8 on localhost:8000, not bound to a NUMA node (spans both); the client spreads requests round-robin. Server environment: HIP_FORCE_DEV_KERNARG=1, SAFETENSORS_FAST_GPU=1, USE_FASTSAFETENSOR=1, VLLM_ENGINE_ITERATION_TIMEOUT_S=36000, VLLM_LOGGING_LEVEL=INFO, VLLM_ROCM_USE_AITER=1, VLLM_ROCM_USE_AITER_MOE=0, VLLM_TUNED_CONFIG_FOLDER=/moe_configs, VLLM_USE_TRITON_FLASH_ATTN=0, VLLM_USE_V1=1; prefix caching off; FP8 KV cache. Triton MoE config: vLLM default (no tuned file E=128,N=360,device_name=AMD_Instinct_MI300X,dtype=fp8_w8a8.json). Launch as vLLM logged it: server_configs/servers_from_logs.json and server_configs/logs/."
+}

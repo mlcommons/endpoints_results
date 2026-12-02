@@ -1,0 +1,23 @@
+{
+  "measured_at_utc": "2026-10-30T21:02:54.319555+00:00",
+  "purpose": "Supplemental loopback network baseline; not a benchmark-time measurement",
+  "method": "Persistent IPv4 TCP connection to a standalone Python echo server, TCP_NODELAY",
+  "topology": "Same-host 127.0.0.1 loopback, zero physical network hops",
+  "kernel": "6.8.0-1070-azure",
+  "payload_bytes": 64,
+  "samples": 1000,
+  "warmup_samples": 100,
+  "rtt_ms": {
+    "min": 0.028741,
+    "mean": 0.034467987,
+    "median": 0.033749,
+    "p90": 0.038971,
+    "p99": 0.050002,
+    "max": 0.095172
+  },
+  "limitations": [
+    "Includes Python echo processing and process/thread scheduling; not pure wire latency",
+    "Does not measure the original vLLM HTTP endpoints or their historical launch state",
+    "Measured after the driver/kernel upgrade; no original loopback baseline was captured"
+  ]
+}

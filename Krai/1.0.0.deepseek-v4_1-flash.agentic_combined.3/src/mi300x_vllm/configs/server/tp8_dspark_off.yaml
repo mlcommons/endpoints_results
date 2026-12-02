@@ -1,0 +1,20 @@
+# EXPERIMENT: tp8-dspark-off
+# No speculative decoding — vanilla autoregressive decode.
+# Use to isolate DSpark's contribution to throughput and latency.
+# Expected: lower throughput at low concurrency, may be competitive at C512+
+# where batch scheduling dominates over per-token latency.
+#
+# NOTE: This config cannot be used for submission (DSpark is part of the
+# model checkpoint spec for DeepSeek-V4.1-Flash). Use for perf analysis only.
+#
+# Branch: exp/tp8-dspark-off
+# Compare against: exp/tp8-engram-offload
+
+extends: base.yaml
+
+delta:
+  serve_flags:
+    engram-config: '{"cpu_offload":true}'
+    enable-prefix-caching: true
+    async-scheduling: true
+    # speculative-config intentionally omitted

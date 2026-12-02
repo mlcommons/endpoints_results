@@ -1,0 +1,4 @@
+run_logs/
+__pycache__/
+# The recipe ships its launcher tools (the parent .gitignore may ignore tools/).
+!tools/

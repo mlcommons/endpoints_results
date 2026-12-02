@@ -1,0 +1,59 @@
+name: "gpt-oss-120b-offline"
+type: "offline"
+
+# Binds the run to MLPerf Endpoints seed set A (cohort 2026-10-C1): the client
+# pins scheduler_random_seed / dataloader_random_seed from this ruleset.
+submission_ref:
+  model: "gpt-oss-120b"
+  ruleset: "mlperf-endpoints-v1.0-2026-10-C1-A"
+
+model_params:
+  name: "openai/gpt-oss-120b"
+  tokenizer_name: "data/gpt-oss-120b-w-fp8-a-fp8-attn-fp8"  # set by run_benchmark.sh
+  temperature: 1.0
+  top_k: -1
+  top_p: 1.0
+  max_new_tokens: 10240
+  min_new_tokens: 1
+  skip_special_tokens: false
+  streaming: "on"
+
+datasets:
+  - name: "perf"
+    type: "performance"
+    path: "data/perf_eval_ref.parquet"  # set by run_benchmark.sh
+    parser:
+      input_tokens: "input_tokens"
+
+settings:
+  runtime:
+    n_samples_to_issue: 38376
+  warmup:
+    # Off: warmup would reuse performance-dataset prompts, which Endpoints v1.0
+    # (§6.3.1) only allows with salting enabled.
+    enabled: false
+  steady_state:
+    # Report the steady-state window, the official result of a fixed-concurrency
+    # point in Endpoints v1.0 (§4.4). Skipped for Offline (out of its scope).
+    enabled: true
+  client:
+    stream_all_chunks: true
+    num_workers: 8
+    worker_initialization_timeout: 300
+  timeouts:
+    service_ready_timeout_s: 300
+    endpoint_response_idle_timeout_s: 600
+
+endpoint_config:
+  endpoints:
+    - "http://localhost:8000"
+    - "http://localhost:8001"
+    - "http://localhost:8002"
+    - "http://localhost:8003"
+    - "http://localhost:8004"
+    - "http://localhost:8005"
+    - "http://localhost:8006"
+    - "http://localhost:8007"
+  api_type: "openai_completions"
+
+report_dir: "results/offline_8x_tp1/"  # set by run_benchmark.sh

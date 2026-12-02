@@ -1,0 +1,27 @@
+# EXPERIMENT: tp8-max-seqs-2048
+# max-num-seqs raised from 1024 → 2048.
+# Allows more in-flight sequences at peak concurrency (C768, C1024).
+# At C1024 the benchmark issues up to 1024 concurrent trajectories; each
+# trajectory can have multiple outstanding turns. With max-seqs=1024 the
+# scheduler may queue requests, increasing tail latency.
+# Risk: higher KV-cache fragmentation and OOM at high OSL.
+#
+# Branch: exp/tp8-max-seqs-2048
+# Compare against: exp/tp8-engram-offload (1024)
+
+extends: base.yaml
+
+delta:
+  serve_flags:
+    engram-config: '{"cpu_offload":true}'
+    enable-prefix-caching: true
+    async-scheduling: true
+    max-num-seqs: 2048
+    speculative-config: >-
+      {"method":"dspark",
+       "revision":"dba1be0a40aa45a94ad051997016db3960a90277",
+       "num_speculative_tokens":5,
+       "draft_sample_method":"probabilistic",
+       "rejection_sample_method":"block",
+       "enable_adaptive_verification":false,
+       "disable_eagle_block_drop":true}

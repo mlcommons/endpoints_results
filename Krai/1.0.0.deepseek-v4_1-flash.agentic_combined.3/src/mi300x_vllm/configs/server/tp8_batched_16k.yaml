@@ -1,0 +1,27 @@
+# EXPERIMENT: tp8-batched-16k
+# max-num-batched-tokens raised from 8192 → 16384.
+# At high concurrency (C256+) the scheduler may be token-budget-bottlenecked,
+# leaving GPU utilization on the floor. Doubling the budget lets the scheduler
+# fill larger batches per step, improving throughput at the cost of higher
+# prefill latency per step.
+# Monitor: watch for increased TTFT at low concurrency.
+#
+# Branch: exp/tp8-batched-16k
+# Compare against: exp/tp8-engram-offload (8192)
+
+extends: base.yaml
+
+delta:
+  serve_flags:
+    engram-config: '{"cpu_offload":true}'
+    enable-prefix-caching: true
+    async-scheduling: true
+    max-num-batched-tokens: 16384
+    speculative-config: >-
+      {"method":"dspark",
+       "revision":"dba1be0a40aa45a94ad051997016db3960a90277",
+       "num_speculative_tokens":5,
+       "draft_sample_method":"probabilistic",
+       "rejection_sample_method":"block",
+       "enable_adaptive_verification":false,
+       "disable_eagle_block_drop":true}

@@ -1,0 +1,13 @@
+# Per-point provenance supplement, C384. Written 2026-11-20 during peer review (issue #202), NOT at run time.
+# server_configs/provenance.txt is the run-time record and is unchanged. Each value names its source:
+#   [this point]  read from this point's own run-time files in server_configs/
+#   [2026-11-20]  measured on the submission host on 2026-11-20; the file or image was last modified before this run started
+run started (UTC): 2026-10-24T04:56:31Z  [this point: provenance.txt]
+server image: krai/vllm-openai-rocm-dsv41:frozen-20261023-c1fd5fa09d8f  [this point: server_cmd.txt, every replica]
+server image ID: sha256:5ab290f2d59835b4d76341207977f7e12ee0cdaea0a2705a3ab7fc611a667cf8, created 2026-10-23T04:26:21Z  [2026-11-20: docker image inspect; the same ID is recorded in docs/reviewer_notes.md, written 2026-10-26]
+vLLM build: v0.31.1rc1.dev376+g5555a2d8f  [this point: "Initializing a V1 LLM engine" in model_server_tp4_dp1_nr2_0.log, model_server_tp4_dp1_nr2_1.log]
+checkpoint: deepseek-ai/DeepSeek-V4.1-Flash, revision dba1be0a40aa45a94ad051997016db3960a90277  [2026-11-20: Hugging Face download metadata of all 56 files in the mounted directory; 48 safetensors shards, last modified 2026-10-19]
+checkpoint mount: /mnt/llm_data/krai/models/DeepSeek-V4.1-Flash:/models/DeepSeek-V4.1-Flash:ro; both replicas loaded 48/48 shards  [this point: server_cmd.txt; model server logs]
+dataset: sha256 1beb24c882122df96571cf11b390acbea388944038bc55c78b891475459014ae, mlperf_agentic_inference_dataset.jsonl, last modified 2026-08-27  [2026-11-20: sha256sum; also checked before the runs and on 2026-10-26]
+client tokenizer: /mnt/llm_data/krai/models/DeepSeek-V4.1-Flash-tokenizer: tokenizer.json sha256 c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b, tokenizer_config.json sha256 6ac8c8dc065ed118161d02dd532749ae3f52c243deac27872134fae2f50d8547 (both byte-identical to the checkpoint's files), chat_template.jinja sha256 d959d804d5101b79a49b6ff1bf3c54cd5affa9a5a78c503d925f3090040b31c3; last modified 2026-10-20  [2026-11-20: sha256sum]; present at run start  [this point: fast_bench.log "[preflight] tokenizer dir OK"]
+client: wongcannan/mlperf-endpoints:v1.1@sha256:514e6360b981f2f59300a796f84585edaa4c6401dad352b062d4038dd9b32ea4, image ID sha256:a036d11620a656febddd995130a70688503dbcffadfa5d255096ad912ed8629a, mlcommons/endpoints d3c57f2eba127c819e5a8fd83101d9e5f4e15fce  [2026-11-20: docker image inspect; git rev-parse HEAD in /opt/endpoints]; present at run start  [this point: fast_bench.log "[preflight] client image OK"]

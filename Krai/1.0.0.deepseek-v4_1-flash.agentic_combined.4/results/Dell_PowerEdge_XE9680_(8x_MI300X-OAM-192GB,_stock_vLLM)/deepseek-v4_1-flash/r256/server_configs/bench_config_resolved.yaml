@@ -1,0 +1,73 @@
+# MLPerf Endpoints Agentic Inference client config for DeepSeek-V4.1-Flash,
+# copied from mlcommons/endpoints examples/10_Agentic_Inference/dsv4_agentic_benchmark.yaml
+# (d3c57f2) with our paths filled in. Sampling and thinking flags are fixed by the
+# rules and must not change. run_bench.sh fills the __PLACEHOLDERS__.
+name: "deepseek-v4.1-flash-agentic-benchmark"
+version: "1.0"
+type: "online"
+
+submission_ref:
+  model: deepseek-ai/DeepSeek-V4.1-Flash
+  ruleset: mlperf-endpoints-v1.0-2026-10-C1-A
+
+model_params:
+  name: "deepseek-ai/DeepSeek-V4.1-Flash"
+  # Approved-revision tokenizer plus the chat template DeepSeek added in 2cba9e4;
+  # byte-identical to the H200 submission's client tokenizer (see its SHA256SUMS).
+  # The client needs the template only to subtract chat framing from token counts.
+  tokenizer_name: "/home/kasun/dsv41/tokenizers/deepseek-v4.1-flash"
+  temperature: 1.0
+  top_k: 0
+  top_p: 0.95
+  max_new_tokens: 8192
+  streaming: "on"
+  chat_template_kwargs:
+    thinking: true
+    reasoning_effort: max
+
+datasets:
+  - name: agentic_combined
+    type: performance
+    path: /home/kasun/mlperf-datasets/agentic/mlperf_agentic_inference_dataset.jsonl
+    accuracy_config:
+      eval_method: agentic_inference_inline
+      num_repeats: 1
+    agentic_inference:
+      turn_timeout_s: 86400.0
+      enable_salt: true
+      inject_tool_delay: true
+      # 613 (or a multiple) for official points; fewer only for debug runs.
+      num_trajectories_to_issue: 1839
+      # false for official points; true only for debug runs (cuts the tail).
+      stop_issuing_on_first_user_complete: false
+  - name: swe_bench
+    type: accuracy
+    accuracy_config:
+      eval_method: swe_bench_scorer
+      num_repeats: 1
+      extras:
+        swebench_service_url: http://127.0.0.1:18080
+        swebench_service_auth_token: "<redacted>"
+        subset: verified
+        split: test
+        num_instances: 200
+        workers: 16
+        max_eval_workers: 16
+        service_timeout_s: 86400
+        poll_interval_s: 5
+
+settings:
+  load_pattern:
+    type: agentic_inference
+    target_concurrency: 256
+
+  client:
+    warmup_connections: 0
+    max_idle_time: 0.5
+
+endpoint_config:
+  endpoints:
+    - "http://localhost:8000"
+  api_type: openai
+
+report_dir: /home/kasun/dsv41/runs/C256-20261022-101308

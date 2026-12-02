@@ -1,0 +1,90 @@
+
+concurrency: 32
+region: low_latency
+runtime_settings:
+  load_pattern: agentic_inference
+  min_duration_ms: 600000
+  stream_all_chunks: false
+  runtime:
+    # Seed set A (cohort 2026-10-C1) — must match seedset.yaml exactly on every point.
+    scheduler_rng_seed: 10487924139932647040
+    sample_index_rng_seed: 586478644936801402
+    model_seed: 9315206023656308754
+  agentic_inference:
+    num_trajectories_to_issue: 613
+    enable_salt: true
+    inject_tool_delay: true
+    stop_issuing_on_first_user_complete: false
+    turn_timeout_s: 86400.0
+  warmup:
+    salt: false
+dataset: agentic_combined
+warmup:
+  duration_s: 0
+  requests_issued: 0
+  requests_completed: 0
+  data_source: none (warmup disabled)
+  concurrency: 0
+  logs_retained: true
+  link_logs: server_configs/model_server_tp4_dp1_nr2_0.startup.log
+  initialization_steps:
+  - 'vLLM server start (weight load, HIP graph capture for decode-only batches (cudagraph_mode FULL_DECODE_ONLY), GPU KV cache 18,040,351 tokens per replica) of the 2x TP4 replicas (GPUs 0-3, 4-7) and the nginx router, from 2026-10-21T19:26:04Z, completed before GET /health returned 200 on each; startup logs: server_configs/model_server_tp4_dp1_nr2_0.startup.log, model_server_tp4_dp1_nr2_1.startup.log'
+  - 'this point is the first the server instance served; it started at 2026-10-21T19:33:05Z; this point''s server logs from its start: server_configs/model_server_tp4_dp1_nr2_0.log, model_server_tp4_dp1_nr2_1.log'
+  - '20 GET /health probes through the router measured the loopback baseline before the client started: server_configs/net_baseline_s.txt'
+  - 'benchmark client launched at 2026-10-21T19:33:10Z; no inference request before TEST_STARTED (start times: server_configs/README.md)'
+division: Standardized
+max_supported_concurrency: 512
+model_name: deepseek-v4_1-flash
+model_precision: MXFP4
+link_to_model: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/tree/dba1be0a40aa45a94ad051997016db3960a90277
+link_to_model_transformation: Not applicable
+model_notes: 'Approved checkpoint deepseek-ai/DeepSeek-V4.1-Flash@dba1be0, used as published with no weight transformation:
+  routed experts MXFP4 weights with BF16 activations (W4A16, Triton kernel on gfx942); every other quantized linear layer
+  is MXFP8 in the checkpoint (FP8 E4M3, UE8M0 scales, 32x32 blocks) and is dequantized exactly to BF16 once at load by
+  vLLM EmulationMxfp8LinearKernel, then runs as a BF16 GEMM (no activation quantization). KV-cache and indexer-cache
+  precision: kv_cache below and docs/software_disclosure.md (Precision).'
+dataset_name: MLPerf Agentic Inference
+dataset_type: Accuracy + Performance   # Accuracy + Performance only at the four SWE-bench points (§4.3: exactly N = 4)
+dataset_link: https://endpoints.mlcommons-storage.org/index.html#mlperf-agentic-inference
+speculative_decoding:
+  drafter: DSpark, the native speculative-decoding head of deepseek-ai/DeepSeek-V4.1-Flash
+  model_id: deepseek-ai/DeepSeek-V4.1-Flash
+  weight_checksum: git-sha1:dba1be0a40aa45a94ad051997016db3960a90277
+  source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/tree/dba1be0a40aa45a94ad051997016db3960a90277
+  model_card: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+  release_date: '2026-09-10'
+  precision: same as the target checkpoint (no post-training quantization)
+  tokenizer_compatibility: shares the target checkpoint's tokenizer
+  algorithm: dspark
+  configuration:
+    method: dspark
+    revision: dba1be0a40aa45a94ad051997016db3960a90277
+    num_speculative_tokens: 5
+    draft_sample_method: probabilistic
+    rejection_sample_method: block
+    enable_adaptive_verification: false
+    disable_eagle_block_drop: false
+shared_src: src/mi300x_vllm_stock
+shared_docs: docs
+seed_set: A
+target_cohort: '2026-11-C1'
+kv_cache:
+  # vLLM's automatic KV cache for DSV4 MLA on gfx942 (--kv-cache-dtype is not passed); every replica log records
+  # "Using DeepSeek's fp8_ds_mla KV cache format".
+  dtype: fp8_ds_mla
+  method: 'vLLM v0.31.1rc1 default FP8 MLA KV cache for DeepSeek-V4 (kv-cache-dtype auto, fp8_ds_mla): FP8 E4M3 with UE8M0
+    scales; sliding-window entries in the platform encoding (e4m3fnuz on gfx942), entries of the model''s native compressed
+    attention in OCP e4m3fn, each read back in its own encoding; no additional KV compression or eviction'
+  indexer_cache:
+    # Every replica log records "Using FP8 indexer cache for Lightning Indexer."
+    dtype: fp8
+    method: 'Lightning Indexer (DSA) key cache, vLLM default for DeepSeek-V4.1 (attention_config.indexer_kv_dtype not set,
+      auto -> fp8): per token 128 FP8 E4M3 values and one power-of-two FP32 scale, 2^ceil(log2(amax/448)). Differs from the
+      reference recipe mxfp4, which vLLM accepts on ROCm only on CDNA4 (MI350X/MI355X). Indexer queries are quantized at
+      run time to FP8 E4M3 (e4m3fnuz on gfx942) with one power-of-two FP32 scale per token and head. On gfx942 the keys
+      are written as OCP e4m3fn and read as e4m3fnuz (unmodified upstream vLLM): every index score is scaled by exactly
+      0.5 (top-k unchanged) and a key holding a negative-zero byte scores 0; see docs/software_disclosure.md (Precision).'
+    sparse_logits: false   # attention_config.indexer_sparse_logits: vLLM default, not set; requires the mxfp4 indexer cache
+checkpoint:
+  repository: deepseek-ai/DeepSeek-V4.1-Flash
+  revision: dba1be0a40aa45a94ad051997016db3960a90277

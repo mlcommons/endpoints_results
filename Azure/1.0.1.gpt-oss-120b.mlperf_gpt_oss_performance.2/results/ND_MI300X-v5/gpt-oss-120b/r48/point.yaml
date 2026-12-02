@@ -1,0 +1,50 @@
+concurrency: 48
+region: low_concurrency
+dataset: mlperf_gpt_oss_performance
+dataset_name: MLPerf gpt-oss-120b performance set (perf_eval_ref.parquet, 6,396 prompts)
+dataset_type: Performance
+dataset_link: https://inference.mlcommons-storage.org/index.html#gpt-oss-benchmark
+division: Standardized
+max_supported_concurrency: 4096
+model_name: gpt-oss-120b
+model_precision: FP8
+link_to_model: https://huggingface.co/openai/gpt-oss-120b
+link_to_model_transformation: docs/calibration.adoc
+model_notes: 'openai/gpt-oss-120b post-training quantized to FP8 with AMD Quark 0.12.post1 on the MLPerf calibration set:
+  fp8_e4m3 per_tensor static weights, fp8_e4m3 per_tensor static activations on MoE experts and attention q/k/v/o projections;
+  the MoE router and lm_head kept in BF16. FP8 KV cache, scale 1.0.'
+seed_set: A
+target_cohort: 2026-11-C0
+shared_src: src/vllm
+shared_docs: docs
+runtime_settings:
+  load_pattern: concurrency
+  min_duration_ms: 1200000
+  min_sample_count: 6396
+  stream_all_chunks: true
+  runtime:
+    scheduler_rng_seed: 10487924139932647040
+    sample_index_rng_seed: 586478644936801402
+    model_seed: 9315206023656308754
+warmup:
+  duration_s: 0
+  requests_issued: 0
+  requests_completed: 0
+  data_source: none; warmup disabled
+  concurrency: 0
+  initialization_steps:
+  - 8 vLLM server(s) started (CUDA graphs captured) and answered /v1/models and an `inference-endpoint probe` before the run
+steady_state:
+  window:
+    super_pass_size: 6396
+    super_pass_start: 0
+    super_pass_end: 3
+    n_samples: 25584
+    duration_s: 7524.0
+  status: windowable
+  verdict: STEADY STATE
+  state:
+    ttft_p50: Plateau
+    ttft_p90: Plateau
+    tpot_p50: Plateau
+    tpot_p90: Plateau

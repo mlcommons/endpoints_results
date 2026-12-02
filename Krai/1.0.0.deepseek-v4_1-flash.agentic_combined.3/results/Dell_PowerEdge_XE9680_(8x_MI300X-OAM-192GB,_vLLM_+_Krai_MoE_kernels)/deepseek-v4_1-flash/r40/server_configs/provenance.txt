@@ -1,0 +1,10 @@
+host: xe9680-3  2026-10-23T20:32:01Z
+image: krai/vllm-openai-rocm-dsv41:frozen-20261023-c1fd5fa09d8f
+image_digest: 
+unknown
+patches: none
+workspace: 7791694-dirty
+server_args: none
+layout: TP=4 DP=1 replicas=2 router=1 gpus=0,1,2,3,4,5,6,7
+client: mode=both trajectories=613 template=/home/hasith/MLperf_Endpoints/templates/bench_config.yaml.template
+extra_env: none

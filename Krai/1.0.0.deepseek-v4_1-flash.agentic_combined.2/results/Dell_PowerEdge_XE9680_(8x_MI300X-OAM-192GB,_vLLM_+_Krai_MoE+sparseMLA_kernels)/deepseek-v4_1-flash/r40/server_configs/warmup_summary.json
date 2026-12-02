@@ -1,0 +1,19 @@
+{
+ "first_request_utc": "2026-11-01T15:52:00.178Z",
+ "last_completion_utc": "2026-11-01T15:52:25.761Z",
+ "duration_s": 25.6,
+ "requests_issued": 153,
+ "requests_completed": 153,
+ "requests_retried": 0,
+ "unrecovered": 0,
+ "max_concurrency": 128,
+ "max_concurrency_per_replica": 64,
+ "router_port": 9000,
+ "replica_ports": [
+  9001,
+  9002
+ ],
+ "prompt_tokens_total": 286275,
+ "completion_tokens_total": 9950,
+ "data_source": "synthetic: fixed English filler text + one read_file tool definition (scripts/warmup_replicas.py); no sample from the performance or accuracy dataset"
+}

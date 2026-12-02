@@ -1,0 +1,18 @@
+[10:38:38] fast_bench tag=full-c256 C=256 TP=4 DP=1 replicas=2 router=1 GPUs=0,1,2,3,4,5,6,7 run_dir=/mnt/llm_data/krai/mlperf/runs/fast_full-c256_C256
+[10:38:38] FULL run: template=bench_config.yaml.template mode=perf trajectories=1226 swebench_workers=100
+[prewarm] page cache: 475 / 475 GiB (100%)
+[prewarm] already warm
+[10:38:38] starting vllm-fast-0 (GPUs 0,1,2,3, port 9001)
+[10:38:38] starting vllm-fast-1 (GPUs 4,5,6,7, port 9002)
+[10:46:39] server ready after 481 s
+[10:46:41] router healthy on :9000 (2 upstream(s) by X-Session-ID)
+[10:46:41] net baseline: mean 0.0006 s over 20 probes
+[preflight] health OK
+[preflight] tokenizer dir OK (/mnt/llm_data/krai/models/DeepSeek-V4.1-Flash-tokenizer)
+[preflight] client image OK
+[preflight] warm request OK: finish=tool_calls tool_calls=1 completion_tokens=61
+[preflight] warm request latency 1.6 s
+[preflight] READY
+[10:46:43] client start (timeout 28800s)
+[12:51:53] client done
+[12:51:54] summary in /mnt/llm_data/krai/mlperf/runs/fast_full-c256_C256/summary.txt; row appended to /home/hasith/MLperf_Endpoints/docs/tp4_experiment_log.md

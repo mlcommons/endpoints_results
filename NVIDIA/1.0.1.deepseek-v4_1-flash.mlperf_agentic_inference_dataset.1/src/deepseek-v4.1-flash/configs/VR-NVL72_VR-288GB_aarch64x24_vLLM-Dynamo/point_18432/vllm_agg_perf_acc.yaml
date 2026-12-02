@@ -1,0 +1,176 @@
+version: '0.1'
+artifacts:
+- name: VLLM_URLS
+  uri: file://vllm_urls.txt
+  content: ''
+workflow:
+  name: dsv41_flash_vllm_agg_endpoint
+  variables:
+    INFRA_IP:
+      value: ${{ backends.slurm_cluster.nodes[0].ip_address }}
+  tasks:
+  - name: clock_gate
+    operator:
+      name: disagg_host
+      nodes: ${{ variables.SLURM_NODES }}
+      ntasks: ${{ variables.SLURM_NODES }}
+      ntasks_per_node: 1
+    script:
+    - "set -euo pipefail\nsync\nsudo -n /sbin/sysctl vm.drop_caches=3\nok=0\nfor attempt in 1 2 3 4 5 6; do\n  sudo -n nvidia-smi\
+      \ -lmc 4752,4752 || true\n  sleep 5\n  ok=$(nvidia-smi --query-gpu=clocks.mem --format=csv,noheader,nounits | awk '$1\
+      \ >= 4752 {n++} END {print n+0}')\n  [[ $ok == 4 ]] && break\ndone\nnvidia-smi --query-gpu=index,pci.bus_id,clocks.mem,clocks.max.memory,clocks.sm,power.limit\
+      \ --format=csv\n[[ $ok == 4 ]] || { echo \"CLOCK_GATE_FAIL $(hostname -s): HBM clocks $ok/4\"; exit 1; }\necho \"CLOCK_GATE_OK\
+      \ $(hostname -s)\"\nmkdir -p ${{ variables.RECIPE_DIR }}/../client_shm\n"
+  - name: etcd
+    depends_on:
+    - clock_gate
+    operator:
+      name: vllm_container
+    resources:
+      nodes:
+        indices:
+        - 0
+    script:
+    - "set -euo pipefail\n# Node-0 NUMA-0 cores outside the four ranks' 12-core sets, local memory (as in the x24 template).\n\
+      exec numactl --all --physcpubind=0,25-87,176,201-263 --membind=0 etcd \\\n  --data-dir \"${SFLOW_TASK_OUTPUT_DIR}/etcd-data\"\
+      \ \\\n  --listen-client-urls http://0.0.0.0:2379 \\\n  --advertise-client-urls \"http://${{ variables.INFRA_IP }}:2379\"\
+      \n"
+    probes:
+      readiness:
+        http_get:
+          url: http://${{ variables.INFRA_IP }}:2379/health
+        timeout: 1800
+        interval: 2
+  - name: frontend
+    depends_on:
+    - etcd
+    operator:
+      name: vllm_container
+    resources:
+      nodes:
+        indices:
+        - 0
+    script:
+    - "set -euo pipefail\nENV_EXPORTS=$(python3 ${{ variables.WORK_DIR }}/NVIDIA/src/deepseek-v4.1-flash/tools/run_with_env.py\
+      \ frontend ${{ variables.DYNAMO_ENV_YAML }} | tee /dev/stderr)\neval \"$ENV_EXPORTS\"\nexport ETCD_ENDPOINTS=\"http://${{\
+      \ variables.INFRA_IP }}:2379\"\necho \"${{ variables.INFRA_IP }}:8000\" > ${{ artifacts.VLLM_URLS.path }}\n# Round-robin\
+      \ with session affinity as in the x4 recipe. The affinity TTL is 1200 s instead of its 3600 s:\n# the router's affinity\
+      \ table holds ~65k sessions, and a 6-node run starts ~88k conversations (passes x 613),\n# ~70k of them within 3600\
+      \ s of each other near the end. 1200 s idle still outlives every tool delay.\n# CPUs: node-0 NUMA-0 cores outside the\
+      \ four ranks' 12-core sets, as the x24 router (this Dynamo warns that a\n# frontend spanning NUMA nodes, as the x4 recipe's\
+      \ does, can collapse its performance).\nexec taskset -c 0,25-87,176,201-263 python3 -m dynamo.frontend \\\n  --discovery-backend\
+      \ etcd \\\n  --request-plane tcp \\\n  --event-plane zmq \\\n  --router-mode round-robin \\\n  --router-session-affinity-ttl-secs\
+      \ 1200 \\\n  --http-host 0.0.0.0 \\\n  --http-port 8000\n"
+    probes:
+      readiness:
+        http_get:
+          url: http://${{ variables.INFRA_IP }}:8000/health
+        timeout: 7200
+        interval: 5
+      failure:
+        log_watch:
+          regex_pattern: re:(panicked at|Rejected incompatible workers)
+        interval: 5
+        failure_threshold: 1
+  - name: vllm_worker
+    depends_on:
+    - clock_gate
+    - etcd
+    replicas:
+      count: ${{ variables.SLURM_NODES * variables.GPUS_PER_NODE }}
+      policy: parallel
+    resources:
+      gpus:
+        count: 1
+    operator:
+      name: vllm_container
+    script:
+    - "set -euo pipefail\nIDX=$SFLOW_REPLICA_INDEX\nexport AGG_LOCAL_RANK=$CUDA_VISIBLE_DEVICES\n[[ $AGG_LOCAL_RANK =~ ^[0-9]+$\
+      \ ]] || { echo \"AGG_FATAL expected one GPU, got CUDA_VISIBLE_DEVICES=$AGG_LOCAL_RANK\"; exit 1; }\nNODE_IP=$(python3\
+      \ -c 'import socket, sys; print(socket.gethostbyname(sys.argv[1]))' \"$SLURMD_NODENAME\")\n# The JIT caches are shared\
+      \ by a node's four ranks (as in the x4 recipe), one set per node slot.\nexport AGG_CACHE_DIR=${{ variables.AGG_CACHE_ROOT\
+      \ }}/node$((IDX / ${{ variables.GPUS_PER_NODE }}))\nENV_EXPORTS=$(WORKER_SYSTEM_PORT=$((30000 + AGG_LOCAL_RANK)) WORKER_VLLM_PORT=$((20000\
+      \ + AGG_LOCAL_RANK * 100)) \\\n  python3 ${{ variables.WORK_DIR }}/NVIDIA/src/deepseek-v4.1-flash/tools/run_with_env.py\
+      \ worker ${{ variables.DYNAMO_ENV_YAML }} ${{ variables.SERVER_ENV_YAML }} | tee /dev/stderr)\neval \"$ENV_EXPORTS\"\
+      \nexport ETCD_ENDPOINTS=\"http://${{ variables.INFRA_IP }}:2379\"\nmkdir -p \"$VLLM_CACHE_ROOT\" \"$TORCHINDUCTOR_CACHE_DIR\"\
+      \ \"$VLLM_RPC_BASE_PATH\" \"$TMPDIR\" \\\n  \"$TRITON_CACHE_DIR\" \"$TILELANG_CACHE_DIR\" \"$VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR\"\
+      \ \"$DG_JIT_CACHE_DIR\" \"$FLASHINFER_WORKSPACE_BASE\" \\\n  \"$XDG_CACHE_HOME\" \"$PROMETHEUS_MULTIPROC_DIR\"\n# 12\
+      \ physical cores (both SMT threads) on the GPU's NUMA node per rank and host memory on that node, as the x4\nNODE=$(nvidia-smi\
+      \ topo -m | sed 's/\\x1b\\[[0-9;]*m//g' | awk -v g=\"GPU$AGG_LOCAL_RANK\" 'NR>1 && $1==g {print $(NF-1); exit}')\n[[\
+      \ \"$NODE\" =~ ^[0-9]+$ ]] || { echo \"AGG_FATAL no NUMA node for GPU$AGG_LOCAL_RANK\"; exit 1; }\nW_CPUS=$(python3\
+      \ ${{ variables.WORK_DIR }}/NVIDIA/src/deepseek-v4.1-flash/tools/cpuset.py worker \"$AGG_LOCAL_RANK\" 12 ${{ variables.GPUS_PER_NODE\
+      \ }})\n# Native engine for this DP rank (external DP LB: one engine per rank; the node's rank 0 owns the handshake).\n\
+      HTTP_PORT=$((21000 + AGG_LOCAL_RANK)); GRPC_PORT=$((19000 + AGG_LOCAL_RANK))\nnumactl --physcpubind=\"$W_CPUS\" --membind=\"\
+      $NODE\" vllm-rs serve ${{ variables.MODEL_PATH }} \\\n  ${{ variables.VLLM_ARGS }} \\\n  --host 127.0.0.1 --port $HTTP_PORT\
+      \ --grpc-port $GRPC_PORT &\nENGINE_PID=$!\n# Its Dynamo sidecar (aggregated), on the CPUs outside the four ranks' 12-core\
+      \ sets (cpuset.py frontend 12 4).\ntaskset -c 0,25-88,113-176,201-264,289-351 python3 -m dynamo.vllm.sidecar \\\n  --discovery-backend\
+      \ etcd --request-plane tcp --event-plane zmq \\\n  --grpc-endpoint 127.0.0.1:$GRPC_PORT --grpc-connections 8 --grpc-startup-deadline-secs\
+      \ 5400 \\\n  --dyn-tool-call-parser deepseek_v41 --dyn-reasoning-parser deepseek_v41 &\nSIDECAR_PID=$!\ntrap 'kill $ENGINE_PID\
+      \ $SIDECAR_PID 2>/dev/null' TERM INT\n# Either process exiting ends the task (and the workflow).\nset +e; wait -n $ENGINE_PID\
+      \ $SIDECAR_PID; STATUS=$?\necho \"AGG_FATAL engine or sidecar exited (status $STATUS)\"\nkill $ENGINE_PID $SIDECAR_PID\
+      \ 2>/dev/null\nexit $(( STATUS == 0 ? 1 : STATUS ))\n"
+    probes:
+      readiness:
+        log_watch:
+          regex_pattern: on dynamo.backend.generate
+          match_count: 1
+        timeout: 5400
+        interval: 10
+      failure:
+        log_watch:
+          regex_pattern: re:(CUDA out of memory|Engine core initialization failed|Failed to bind to address|System status
+            server startup failed|AGG_FATAL)
+        interval: 5
+        failure_threshold: 1
+  - name: swebench_service
+    resources:
+      nodes:
+        indices:
+        - 0
+    operator:
+      name: disagg_host
+    script:
+    - "set -euo pipefail\n# perf: the client skips SWE-bench, so no service (the readiness probe accepts the skip marker).\n\
+      if [[ \"${{ variables.MODE }}\" == perf ]]; then echo SWE_SERVICE_SKIPPED; exit 0; fi\nexport SLURMD_NODENAME=$(hostname\
+      \ -s)\nENV_EXPORTS=$(\"${{ variables.SERVICE_VENV }}/bin/python\" \"${{ variables.WORK_DIR }}/NVIDIA/src/sflow/tools/run_with_env.py\"\
+      \ \"${{ variables.ENDPOINT_ENV_YAML }}\")\neval \"$ENV_EXPORTS\"\nexport no_proxy=\"${no_proxy:+${no_proxy},}127.0.0.1,localhost\"\
+      \nexport NO_PROXY=\"${NO_PROXY:+${NO_PROXY},}127.0.0.1,localhost\"\n\"${{ variables.SERVICE_VENV }}/bin/python\" -c\
+      \ 'from datasets import load_dataset; print(\"SWE_CACHE_READY\", len(load_dataset(\"princeton-nlp/SWE-Bench_Verified\"\
+      , split=\"test\")))'\nexec \"${{ variables.SERVICE_VENV }}/bin/python\" -u -m swebench_service \\\n  --host 127.0.0.1\
+      \ --port 18080 \\\n  --auth-token dsv41-nvflow-swebench-20260918 \\\n  --artifact-root \"${SFLOW_TASK_OUTPUT_DIR}/swebench_service_artifacts\"\
+      \ \\\n  --max-concurrent-runs 1 --subprocess-timeout-s 86400 \\\n  --runtime pyxis \\\n  --image-registry \"${{ variables.SWE_IMAGE_REGISTRY\
+      \ }}\" \\\n  --max-stored-runs 10\n"
+    probes:
+      readiness:
+        log_watch:
+          regex_pattern: re:(Running on http://127.0.0.1:18080|SWE_SERVICE_SKIPPED)
+        timeout: 300
+        interval: 5
+  - name: endpoint_client
+    resources:
+      nodes:
+        indices:
+        - ${{ variables.SLURM_NODES - 1 }}
+    operator:
+      name: endpoint_container
+      extra_args:
+      - --container-mounts=${{ variables.RECIPE_DIR }}/../client_shm:/dev/shm
+    depends_on:
+    - frontend
+    - vllm_worker
+    - swebench_service
+    script:
+    - "set -euo pipefail\nENV_EXPORTS=$(/opt/venv/bin/python3 ${{ variables.WORK_DIR }}/NVIDIA/src/sflow/tools/run_with_env.py\
+      \ ${{ variables.ENDPOINT_ENV_YAML }} | tee /dev/stderr)\neval \"$ENV_EXPORTS\"\nVLLM_URLS_LIST=$(grep -v '^[[:space:]]*$'\
+      \ ${{ artifacts.VLLM_URLS.path }} | paste -sd ',')\ntest -n \"$VLLM_URLS_LIST\"\n# Start only once the frontend routes\
+      \ to every rank, so no early conversation is pinned to a subset.\n/opt/venv/bin/python3 ${{ variables.RECIPE_DIR }}/tools/wait_for_workers.py\
+      \ \"http://${{ variables.INFRA_IP }}:8000/health?instances=true\" \\\n  ${{ variables.SLURM_NODES * variables.GPUS_PER_NODE\
+      \ }} 900\nRESOLVED_ENDPOINT_YAML=${SFLOW_TASK_OUTPUT_DIR}/client.resolved.yaml\n/opt/venv/bin/python3 ${{ variables.WORK_DIR\
+      \ }}/NVIDIA/src/sflow/tools/generate_endpoint_yaml.py --input ${{ variables.ENDPOINT_CONFIG }} --frontend-urls \"$VLLM_URLS_LIST\"\
+      \ --output \"$RESOLVED_ENDPOINT_YAML\"\n/opt/venv/bin/inference-endpoint validate-yaml --config \"$RESOLVED_ENDPOINT_YAML\"\
+      \ntaskset -c 0,25-88,113-176,201-264,289-351 /opt/venv/bin/inference-endpoint benchmark from-config \\\n  --config \"\
+      $RESOLVED_ENDPOINT_YAML\" --mode ${{ variables.MODE }} \\\n  2>&1 | stdbuf -o0 tr '\\r' '\\n'\n"
+    probes:
+      failure:
+        log_watch:
+          regex_pattern: re:(?i)(token metric recorder failed|tokenizer drain (?:timed out|failed)|swebench service exited)

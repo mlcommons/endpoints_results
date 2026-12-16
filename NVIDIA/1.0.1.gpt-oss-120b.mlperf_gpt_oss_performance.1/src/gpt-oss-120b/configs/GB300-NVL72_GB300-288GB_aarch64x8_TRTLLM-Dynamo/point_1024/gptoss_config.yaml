@@ -1,0 +1,80 @@
+variables:
+  INPUTS_DIR:
+    value: <inputs-dir>
+  MODEL_PATH:
+    value: <gpt-oss-120b-checkpoint-dir>
+  DATA_PATH:
+    value: <gpt-oss-data-dir>
+  BASE_PORT:
+    value: 30000
+    type: integer
+  FRONTEND_PORT:
+    value: 8000
+    type: integer
+  CONTAINER_IMAGE:
+    value: <gptoss-trtllm-gb300-engine-image>
+  ENDPOINT_CONFIG:
+    value: <inputs-dir>/client.yaml
+  ENDPOINT_ENV_YAML:
+    value: <inputs-dir>/endpoint_env.yaml
+  NUM_CTX_SERVERS:
+    value: 2
+    type: integer
+  GPUS_PER_CTX_RANK:
+    value: 1
+    type: integer
+  NUM_GEN_SERVERS:
+    value: 1
+    type: integer
+  GPUS_PER_GEN_RANK:
+    value: 6
+    type: integer
+  NUM_FRONTEND_SERVERS:
+    value: 2
+    type: integer
+  TRTLLM_YAML_CTX:
+    value: <inputs-dir>/server-ctx.yaml
+  TRTLLM_ENV_YAML_CTX:
+    value: <inputs-dir>/server-env-ctx.yaml
+  TRTLLM_YAML_GEN:
+    value: <inputs-dir>/server-gen.yaml
+  TRTLLM_ENV_YAML_GEN:
+    value: <inputs-dir>/server-env-gen.yaml
+  MODE:
+    value: both
+  ENFORCE_DISAGG:
+    value: 1
+    type: integer
+  DYNAMO_KIT:
+    value: <inputs-dir>/dynamo/kit
+  DYNAMO_OVERLAY:
+    value: <dynamo-1.4.2-overlay-dir>
+  DYNAMO_VERSION:
+    value: 1.4.2
+  DYNAMO_STARTUP_TIMEOUT:
+    value: 1800
+    type: integer
+  DYNAMO_FRONTEND_TIMEOUT:
+    value: 300
+    type: integer
+  DYNAMO_SETTLE_S:
+    value: 30
+    type: integer
+  DYNAMO_ROUTER_MODE:
+    value: least-loaded
+  DYNAMO_TOKENIZER:
+    value: fastokens
+  DYNAMO_REQUEST_PLANE:
+    value: tcp
+  DYNAMO_EVENT_PLANE:
+    value: nats
+  DYNAMO_DISCOVERY:
+    value: etcd
+  DYNAMO_ENDPOINT_TYPES:
+    value: completions
+  DYNAMO_WORKER_FLAGS:
+    value: ''
+  TOTAL_GPUS:
+    type: integer
+    description: 'Aggregate GPU count: ctx + gen'
+    value: ${{ variables.NUM_CTX_SERVERS * variables.GPUS_PER_CTX_RANK + variables.NUM_GEN_SERVERS * variables.GPUS_PER_GEN_RANK }}

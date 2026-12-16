@@ -1,0 +1,37 @@
+= Qwen3.6-35B-A3B on VR-NVL72: precision and calibration
+
+No calibration data is used, and nothing is calibrated or tuned on the benchmark performance or accuracy datasets.
+vLLM quantizes the published BF16 checkpoint to MXFP8 when it loads it (Endpoints §2.9.3): E4M3 values with one UE8M0
+(power-of-two) scale per 32-element block, from the block's maximum. Activations of the same layers are quantized the
+same way at run time, with scales from each call's values. The MTP drafter is the checkpoint's native head, quantized
+like the target and otherwise unchanged (Endpoints §2.9.4).
+
+[cols="2,3,2",options="header"]
+|===
+| Component | Format | Source
+
+| Linear layers of the target and the MTP drafter
+| MXFP8 weights and activations
+| quantized at load, except the layers kept BF16
+
+| Layers kept BF16
+| BF16
+| `quantization-config.ignore` in each point's `server.yaml`
+
+| KV cache, target and drafter (Endpoints §2.9.5)
+| FP8 E4M3 with a fixed per-tensor scale of 1.0
+| the checkpoint has no KV scales
+
+| GDN recurrent state
+| bfloat16
+| the recipe; the checkpoint's dtype is float32
+
+| Draft lm_head (Endpoints §2.9.4)
+| MXFP8 when a draft step has at most 128 rows (one per request; 256 at C1024), BF16 above
+| the recipe
+
+| Target lm_head and verification
+| BF16; the target verifies every draft token over the full vocabulary by rejection sampling
+| the checkpoint
+|===
+

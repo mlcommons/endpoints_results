@@ -1,0 +1,77 @@
+{
+  "recorded_at": "2026-11-03T06:32:59+00:00",
+  "image": "vllm/vllm-openai-rocm:v0.31.0",
+  "image_digests": [
+    "vllm/vllm-openai-rocm@sha256:749f6f3f944f12af49966ac523c1f8573e4b229594b541954bd5f879b4496b1f"
+  ],
+  "options": {
+    "SERVER": "dp8",
+    "KV_CACHE_DTYPE": "fp8_e4m3",
+    "NUM_SPEC_TOKENS": "1",
+    "CONCURRENCY": "",
+    "N_SAMPLES": "4388",
+    "ACCURACY": "1",
+    "REUSED_SERVER": "0",
+    "RCCL_TOPO_SHA256": "2358feb5bea5408648416a1fc2e6c40c81cba1f9d8fd37fac759042077e9ab60"
+  },
+  "setups_commit": "658ee0232eb9eaa66388327b97ec9f0eb7011985",
+  "setups_dirty": true,
+  "servers": [
+    {
+      "container": "dsr1-vllm",
+      "host": null,
+      "image": "vllm/vllm-openai-rocm:v0.31.0",
+      "image_id": "sha256:749f6f3f944f12af49966ac523c1f8573e4b229594b541954bd5f879b4496b1f",
+      "args": [
+        "serve",
+        "/model",
+        "--served-model-name",
+        "deepseek-ai/DeepSeek-R1",
+        "--port",
+        "8000",
+        "--tensor-parallel-size",
+        "1",
+        "--data-parallel-size",
+        "8",
+        "--enable-expert-parallel",
+        "--all2all-backend",
+        "mori_high_throughput",
+        "--kv-cache-dtype",
+        "fp8_e4m3",
+        "--block-size",
+        "64",
+        "--gpu-memory-utilization",
+        "0.95",
+        "--max-num-batched-tokens",
+        "16384",
+        "--speculative-config.method=mtp",
+        "--speculative-config.num_speculative_tokens=1",
+        "--compilation-config.cudagraph_mode=FULL_DECODE_ONLY",
+        "--compilation-config.max_cudagraph_capture_size=1152",
+        "--trust-remote-code",
+        "--no-enable-prefix-caching"
+      ],
+      "env": [
+        "VLLM_ROCM_USE_AITER=1",
+        "VLLM_USE_RUST_FRONTEND=1",
+        "VLLM_ENGINE_READY_TIMEOUT_S=3600",
+        "VLLM_SHARED_EXPERTS_STREAM_TOKEN_THRESHOLD=1024",
+        "VLLM_ROCM_USE_AITER_FP8BMM=0",
+        "DSR1_BPRESHUFFLE_SHAPES=7168:16384",
+        "DSR1_MOE_SKIP_PADDING=1",
+        "NCCL_TOPO_FILE=/rccl_topo.xml"
+      ],
+      "gpus": null,
+      "cpuset_cpus": null,
+      "cpuset_mems": null,
+      "mounts": [
+        "DeepSeek-R1 -> /model",
+        "a8w8_blockscale_tuned_gemm_dsr1_tp1.csv -> /usr/local/lib/python3.12/dist-packages/aiter/configs/model_configs/a8w8_blockscale_tuned_gemm_dsr1_tp1.csv",
+        "a8w8_blockscale_bpreshuffle_tuned_gemm_dsr1_tp1.csv -> /usr/local/lib/python3.12/dist-packages/aiter/configs/model_configs/a8w8_blockscale_bpreshuffle_tuned_gemm_dsr1_tp1.csv",
+        "scaled_mm_aiter.py -> /usr/local/lib/python3.12/dist-packages/vllm/model_executor/kernels/linear/scaled_mm/aiter.py",
+        "fused_moe_layer.py -> /usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/fused_moe/layer.py",
+        "rccl_topo.xml -> /rccl_topo.xml"
+      ]
+    }
+  ]
+}

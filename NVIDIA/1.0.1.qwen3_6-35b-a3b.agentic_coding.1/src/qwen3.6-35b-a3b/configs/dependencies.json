@@ -1,0 +1,61 @@
+{
+  "version": "0.1",
+  "variables": {
+    "SFLOW_REPOSITORY": {
+      "value": "https://github.com/NVIDIA/nv-sflow.git"
+    },
+    "SFLOW_REVISION": {
+      "value": "b8afb5b86b3f46d9fa771531990fc7afaefc69b9"
+    },
+    "SFLOW_VERSION": {
+      "value": "0.3.1"
+    },
+    "SWE_PYTHON_VERSION": {
+      "value": "3.12"
+    },
+    "ENDPOINTS_REPOSITORY": {
+      "value": "https://github.com/mlcommons/endpoints.git"
+    },
+    "ENDPOINTS_REVISION": {
+      "value": "d3c57f2eba127c819e5a8fd83101d9e5f4e15fce"
+    },
+    "MODEL_REPOSITORY": {
+      "value": "Qwen/Qwen3.6-35B-A3B"
+    },
+    "MODEL_REVISION": {
+      "value": "995ad96eacd98c81ed38be0c5b274b04031597b0"
+    },
+    "DATASET_SHA256": {
+      "value": "1beb24c882122df96571cf11b390acbea388944038bc55c78b891475459014ae",
+      "description": "SHA-256 of the Agentic Inference dataset JSONL (README, \"Dataset\")."
+    },
+    "VR_NVL72_SERVER_IMAGE": {
+      "value": "<vr-nvl72-server-image>",
+      "description": "VR-NVL72 server image built from VR_NVL72_VLLM_BRANCH at VR_NVL72_VLLM_COMMIT (BUILD.md); set it here or pass --set SERVER_IMAGE=<image>."
+    },
+    "CLIENT_IMAGE": {
+      "value": "docker://ghcr.io#mlcommons/endpoints:d3c57f2"
+    },
+    "CLIENT_IMAGE_DIGEST": {
+      "value": "sha256:1523051b141437b25083924d6428082f435713516eee71c54ae207b393900b2d"
+    },
+    "SWE_IMAGE_REGISTRY": {
+      "value": "<swe-image-registry>"
+    },
+    "SWE_REGISTRY_CHECK_TAG": {
+      "value": "v4.1.0-arm64"
+    },
+    "VLLM_REPOSITORY": {
+      "value": "https://github.com/CentML/vllm"
+    },
+    "VR_NVL72_VLLM_BRANCH": {
+      "value": "mlperf-end-multiturn-v1.0-qwen-union"
+    },
+    "VR_NVL72_VLLM_COMMIT": {
+      "value": "1af1c649355f747b7bd8aa6ed36446675f0ebc86"
+    },
+    "DYNAMO_VERSION": {
+      "value": "1.6.0.dev20261021"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+--- a/vllm/model_executor/layers/fused_moe/layer.py
++++ b/vllm/model_executor/layers/fused_moe/layer.py
+@@ -40,6 +40,14 @@
+ logger = init_logger(__name__)
+ 
+ 
++def _dsr1_moe_skip_padding() -> bool:
++    """PATCH (mlperf-endpoints-v1-submission/deepseek-r1): DSR1_MOE_SKIP_PADDING=1 skips the MoE's padding rows."""
++    on = __import__("os").environ.get("DSR1_MOE_SKIP_PADDING") == "1"
++    if on:
++        logger.info_once("dsr1 patch: MoE padding rows are skipped (DSR1_MOE_SKIP_PADDING=1)")
++    return on
++
++
+ def make_parallel_config(
+     tp_size: int | None,
+     dp_size: int | None,
+@@ -310,7 +318,11 @@
+             else 1.0,
+             e_score_correction_bias=e_score_correction_bias,
+             num_fused_shared_experts=num_fused_shared_experts,
+-            skip_padding=(skip_padding and moe_parallel_config.use_deepep_v2_kernels),
++            # PATCH (mlperf-endpoints-v1-submission/deepseek-r1): DSR1_MOE_SKIP_PADDING=1 also drops the DP /
++            # CUDA-graph padding rows from the MoE on the other all2all backends: their topk ids become -1, which
++            # AITER's expert mask skips (under MoRI they go to GPU 0 and are skipped there).
++            skip_padding=((skip_padding and moe_parallel_config.use_deepep_v2_kernels)
++                          or _dsr1_moe_skip_padding()),
+             # Fused shared-expert slot weight. With apply_routed_scale_to_output
+             # the runner scales the combined output by routed_scaling_factor, so
+             # the shared slot weight must be 1/routed_scaling_factor for its net

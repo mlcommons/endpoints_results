@@ -1,0 +1,54 @@
+concurrency: 96
+region: med_concurrency
+shared_src: src
+shared_docs: docs
+seed_set: A
+target_cohort: 2026-10-C1
+division: Standardized
+max_supported_concurrency: 1536
+model_name: kimi-k3
+model_precision: nvfp4
+link_to_model: https://huggingface.co/nvidia/Kimi-K3-NVFP4/tree/b2428a0b83a8b712ff2e1a8448a103d4175341f1
+link_to_model_transformation: docs/calibration.adoc
+model_notes: Native NVFP4 checkpoint
+dataset_name: agentic_combined
+dataset_type: Accuracy + Performance
+dataset_link: https://endpoints.mlcommons-storage.org/index.html#mlperf-agentic-inference
+dataset: agentic_combined
+runtime_settings:
+  load_pattern: agentic_inference
+  target_concurrency: 96
+  stream_all_chunks: false
+  runtime:
+    scheduler_rng_seed: 10487924139932647040
+    sample_index_rng_seed: 586478644936801402
+    # model_seed is not used: the client seeds only the scheduler and sample-index RNGs,
+    # and no rule defines what model_seed seeds. Declared from the bound seed set for the
+    # checker's seed-runtime-match only.
+    model_seed: 9315206023656308754
+warmup:
+  duration_s: 0
+  requests_issued: 0
+  requests_completed: 0
+  data_source: none; warmup disabled
+  concurrency: 0
+  initialization_steps: []
+offline: none
+speculative_decoding:
+  method: DSpark
+  params:
+    decoding_type: DSpark
+    speculative_model: /models/kimi-k3-dspark
+    max_draft_len: 4
+    block_size: 4
+    advanced_sampling_mode: no_topk_no_topp
+    use_rejection_sampling: true
+    draft_model_id: Inferact/Kimi-K3-DSpark
+    draft_revision: cf6b8244620e7ea4b0651d214f28e89eac75bed6
+    draft_source: https://huggingface.co/Inferact/Kimi-K3-DSpark/tree/cf6b8244620e7ea4b0651d214f28e89eac75bed6
+    draft_precision: bfloat16
+  model_id: Inferact/Kimi-K3-DSpark
+  weight_checksum: git-sha1:cf6b8244620e7ea4b0651d214f28e89eac75bed6
+nodes_used:
+- system_node_ensemble_id: 0
+  nodes: 8

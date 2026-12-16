@@ -1,0 +1,74 @@
+concurrency: 48
+region: low_concurrency
+shared_src: src
+shared_docs: docs
+seed_set: A
+target_cohort: 2026-11-C1
+division: Standardized
+max_supported_concurrency: 12288
+model_name: gpt-oss-120b
+model_precision: mxfp4
+link_to_model: https://huggingface.co/openai/gpt-oss-120b/tree/b5c939de8f754692c1647ca79fbf85e8c1e70f8a
+link_to_model_transformation: docs/calibration.adoc
+model_notes: ''
+dataset_name: perf
+dataset_type: Accuracy + Performance
+dataset_link: https://inference.mlcommons-storage.org/metadata/gpt-oss-data.uri
+dataset: mlperf_gpt_oss_performance
+runtime_settings:
+  load_pattern: concurrency
+  target_concurrency: 48
+  stream_all_chunks: false
+  runtime:
+    max_issue_duration_ms: 5287000
+    n_samples_to_issue: 31980
+    scheduler_rng_seed: 10487924139932647040
+    sample_index_rng_seed: 586478644936801402
+    # model_seed is not used: the client seeds only the scheduler and sample-index RNGs,
+    # and no rule defines what model_seed seeds. Declared from the bound seed set for the
+    # checker's seed-runtime-match only.
+    model_seed: 9315206023656308754
+warmup:
+  duration_s: 0
+  requests_issued: 0
+  requests_completed: 0
+  data_source: none; warmup disabled
+  concurrency: 0
+  initialization_steps:
+  - engine and weight loading of the target (stored MXFP4/bf16 checkpoint) and the
+    EAGLE3 draft model on every worker
+  - load-time requantization at the points that enable it (MXFP8 lm_head at C=128
+    to 12288, on the decode workers at the disaggregated C=128 to 1024; NVFP4 repack
+    of the prefill workers' MoE experts at C=1024)
+  - TensorRT-LLM autotuner profiling on the engine's synthetic warmup tensors (seeded
+    MoE tactics at C=32, 48, 64, 512, 1024)
+  - CUDA graph capture at the batch sizes of the point's engine YAML (and piecewise
+    graphs for prefill token counts)
+  - expert placement for static expert load balancing on the DEP6 decode worker (C=256,
+    512, 1024)
+  - Dynamo worker and frontend registration (etcd discovery, NATS event plane)
+  - 'readiness gate: each worker reports ready (DYNAMO_WORKER_READY) only after its
+    /health endpoint answers, each frontend reports ready (DYNAMO_FRONTEND_READY)
+    only once its /v1/models lists the served model, and the client starts only after
+    every frontend is ready, so every step above finishes before TEST_STARTED'
+offline: none
+speculative_decoding:
+  method: Eagle3
+  params:
+    max_draft_len: 2
+    allow_advanced_sampling: true
+    speculative_model_dir: <gpt-oss-120b-Eagle3-long-context-633caf45>
+  model_id: nvidia/gpt-oss-120b-Eagle3-long-context
+  weight_checksum: git-sha1:633caf45f31288cbb70ee237f7c939db707ecc94
+  link: https://huggingface.co/nvidia/gpt-oss-120b-Eagle3-long-context/tree/633caf45f31288cbb70ee237f7c939db707ecc94
+  public_release_date: '2025-08-18'
+  precision: bf16 weights as published (hf_quant_config.json quant_algo null)
+  tokenizer_compatibility: 'Same tokenizer and vocabulary as the target (vocab_size
+    201088, draft_vocab_size null: full vocabulary, no draft-to-target token map);
+    the draft consumes the target''s token IDs and hidden states of layers 1, 17 and
+    32.'
+  verification: TensorRT-LLM strict (exact-match) acceptance; rejection sampling off;
+    outputs are the target's own samples.
+nodes_used:
+- system_node_ensemble_id: 0
+  nodes: 2

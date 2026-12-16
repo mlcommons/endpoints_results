@@ -1,0 +1,117 @@
+backend: pytorch
+tensor_parallel_size: 6
+pipeline_parallel_size: 1
+moe_expert_parallel_size: 6
+max_batch_size: 1024
+max_num_tokens: 4096
+max_seq_len: 65536
+print_iter_log: false
+enable_iter_perf_stats: false
+enable_iter_req_stats: false
+return_perf_metrics: false
+enable_layerwise_nvtx_marker: false
+stream_interval: 20
+enable_chunked_prefill: true
+scheduler_config:
+  capacity_scheduler_policy: MAX_UTILIZATION
+  context_chunking_policy: FIRST_COME_FIRST_SERVED
+kv_cache_config:
+  dtype: fp8
+  free_gpu_memory_fraction: 0.9
+  enable_block_reuse: false
+enable_attention_dp: true
+num_postprocess_workers: 0
+moe_config:
+  backend: TRTLLM
+  load_balancer:
+    num_slots: 132
+    layer_updates_per_iter: 0
+cuda_graph_config:
+  enable_padding: true
+  batch_sizes:
+  - 1
+  - 2
+  - 4
+  - 8
+  - 16
+  - 24
+  - 32
+  - 40
+  - 48
+  - 56
+  - 64
+  - 72
+  - 80
+  - 88
+  - 96
+  - 104
+  - 112
+  - 120
+  - 128
+  - 136
+  - 144
+  - 152
+  - 160
+  - 168
+  - 176
+  - 184
+  - 192
+  - 200
+  - 208
+  - 216
+  - 224
+  - 232
+  - 240
+  - 248
+  - 256
+  - 264
+  - 272
+  - 280
+  - 288
+  - 296
+  - 304
+  - 312
+  - 320
+  - 328
+  - 336
+  - 344
+  - 352
+  - 360
+  - 368
+  - 376
+  - 384
+  - 392
+  - 400
+  - 408
+  - 416
+  - 424
+  - 432
+  - 440
+  - 448
+  - 456
+  - 464
+  - 472
+  - 480
+  - 488
+  - 496
+  - 504
+  - 512
+  - 576
+  - 640
+  - 704
+  - 768
+  - 832
+  - 896
+  - 960
+  - 1024
+cache_transceiver_config:
+  max_tokens_in_buffer: 32768
+  backend: DEFAULT
+  kv_transfer_timeout_ms: 1800000
+sampler_type: auto
+speculative_config:
+  decoding_type: Eagle3
+  max_draft_len: 2
+  speculative_model_dir: <gpt-oss-120b-Eagle3-long-context-633caf45>
+  allow_advanced_sampling: true
+trust_remote_code: true

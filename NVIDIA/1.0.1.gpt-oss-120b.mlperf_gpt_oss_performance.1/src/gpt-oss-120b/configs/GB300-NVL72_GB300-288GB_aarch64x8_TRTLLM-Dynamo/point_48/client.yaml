@@ -1,0 +1,73 @@
+name: gb300-x8-trtllm-dynamo-gptoss-c48
+version: '1.0'
+type: submission
+benchmark_mode: online
+submission_ref:
+  model: gpt-oss-120b
+  ruleset: mlperf-endpoints-v1.0-2026-10-C1-A
+model_params:
+  name: ${MODEL_PATH}
+  tokenizer_name: ${MODEL_PATH}
+  temperature: 1.0
+  top_p: 1.0
+  top_k: 0
+  max_new_tokens: 10240
+  streaming: 'on'
+datasets:
+- name: perf
+  type: performance
+  generation_config_override:
+    max_new_tokens: 10240
+  path: ${DATA_PATH}/v4/perf/perf_eval_ref.parquet
+  parser:
+    input_tokens: input_tokens
+- name: aime25::gptoss
+  type: accuracy
+  generation_config_override:
+    max_new_tokens: 32768
+  accuracy_config:
+    eval_method: pass_at_1
+    ground_truth: answer
+    extractor: boxed_math_extractor
+    num_repeats: 8
+- name: gpqa::gptoss
+  type: accuracy
+  generation_config_override:
+    max_new_tokens: 32768
+  accuracy_config:
+    eval_method: pass_at_1
+    ground_truth: ground_truth
+    extractor: abcd_extractor
+    num_repeats: 5
+- name: livecodebench::gptoss
+  type: accuracy
+  generation_config_override:
+    max_new_tokens: 32768
+  accuracy_config:
+    eval_method: code_bench_scorer
+    extractor: python_code_extractor
+    num_repeats: 3
+settings:
+  runtime:
+    n_samples_to_issue: 31980
+    max_issue_duration_ms: 5287000
+  load_pattern:
+    type: concurrency
+    target_concurrency: 48
+  steady_state:
+    enabled: true
+  client:
+    num_workers: 6
+    worker_initialization_timeout: 300.0
+    log_level: WARN
+    worker_gc_mode: disabled
+  timeouts:
+    performance_drain_timeout_s: null
+    metrics_drain_timeout_s: null
+    endpoint_response_idle_timeout_s: 600
+  metrics_tokenizer_workers: 16
+endpoint_config:
+  endpoints:
+  - ${ENDPOINT_URL}
+  api_type: openai_completions
+report_dir: ${SFLOW_TASK_OUTPUT_DIR}

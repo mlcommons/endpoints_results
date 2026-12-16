@@ -1,0 +1,870 @@
+--- a/dynamo-tokenizers-1.8.1/src/cache/l1.rs
++++ b/dynamo-tokenizers-1.8.1/src/cache/l1.rs
+@@ -19,8 +19,10 @@
+ //! No fallback to whitespace/punctuation — better to not cache than risk corruption.
+ //!
+ //! Storage and eviction are delegated to a weighted [`moka`] `sync::Cache` (W-TinyLFU):
+-//! entries are keyed by the blake3 digest of `input[0..boundary]` and weighed by their
+-//! resident token-vector bytes, so the byte budget is enforced — and recency/frequency
++//! prefix entries are keyed by the blake3 digest of `input[0..boundary]`, segment and run
++//! entries (see [`L1Cache::segment_key`] and [`L1Cache::run_key`]) by their own tagged
++//! digests, and every entry is weighed by its token-vector bytes plus
++//! [`ENTRY_OVERHEAD_BYTES`], so the byte budget is enforced — and recency/frequency
+ //! tracked — by moka rather than by hand.
+ 
+ use std::{
+@@ -41,11 +43,25 @@
+ /// Hash type for cache keys
+ type Blake3Hash = [u8; 32];
+ 
++/// First byte hashed for a segment key (see [`L1Cache::segment_key`]).
++const SEGMENT_KEY_TAG: u8 = 0xFF;
++
++/// First byte hashed for the key of a run of short segments (see [`L1Cache::run_key`]).
++const RUN_KEY_TAG: u8 = 0xFE;
++
++/// Weight charged for every entry on top of its token bytes. An entry also holds its 32-byte
++/// key, the `Arc` header and moka's bookkeeping, about 370 bytes in all when it carries a
++/// single token. Counting only the tokens would let a cache of tiny entries, such as the runs
++/// of control markers that `encode_segments` stores, use ~90 times its byte budget; it also
++/// keeps the weight of every entry above zero.
++pub(super) const ENTRY_OVERHEAD_BYTES: usize = 384;
++
+ /// Keys are blake3 digests (already uniformly distributed), so a fast non-DoS-resistant
+ /// hasher suffices — no need for the default SipHash.
+ type PrefixHasher = BuildHasherDefault<FxHasher>;
+ 
+-/// Weighted W-TinyLFU cache mapping a prefix's blake3 digest to its cumulative tokens.
++/// Weighted W-TinyLFU cache mapping a blake3 digest (of a prefix, a segment or a run of
++/// segments) to its tokens.
+ type PrefixCache = Cache<Blake3Hash, Arc<[TokenIdType]>, PrefixHasher>;
+ 
+ /// All special-token boundaries in `text`: positions immediately after each special-token
+@@ -86,11 +102,14 @@
+ /// straight into Prometheus counters without a periodic sampling step.
+ pub type CacheEventFn = Arc<dyn Fn() + Send + Sync>;
+ 
+-/// L1 cache: prefix matching at special-token boundaries, backed by a weighted W-TinyLFU
+-/// [`moka`] cache that owns storage, recency/frequency tracking, and eviction. Hit/miss
+-/// counts (our notion of a *prefix* hit) are tracked separately for metrics.
++/// L1 cache: prefix matching at special-token boundaries, plus whole-segment and run entries
++/// for `encode_segments`, backed by a weighted W-TinyLFU [`moka`] cache that owns storage,
++/// recency/frequency tracking, and eviction. Hit/miss counts (a prefix hit, or a segmented
++/// encode that reused at least one segment or run entry) are tracked separately for metrics.
+ pub struct L1Cache {
+-    /// Prefix entries keyed by the blake3 digest of `input[0..boundary]`.
++    /// Prefix entries keyed by the blake3 digest of `input[0..boundary]`, segment entries keyed
++    /// by [`Self::segment_key`] and run entries keyed by [`Self::run_key`]; the three key spaces
++    /// are disjoint.
+     cache: PrefixCache,
+     /// Aho-Corasick automaton over the special tokens, built once at construction (`None`
+     /// when there are no special tokens). Lets boundary detection be a single pass.
+@@ -105,13 +124,15 @@
+     /// `special_tokens` is the atomic special-token set whose boundaries the cache splits
+     /// at; an empty set leaves L1 inert (no boundaries, no entries).
+     pub fn new(max_memory: usize, special_tokens: Vec<String>) -> Self {
+-        // Capacity is the byte budget; each entry weighs its resident token-vector bytes
+-        // (the prefix text is hashed and discarded, never stored). moka's W-TinyLFU policy
+-        // admits/evicts to keep the weighted size within budget.
++        // Capacity is the byte budget; each entry weighs its resident token-vector bytes plus
++        // a fixed per-entry overhead (the text is hashed and discarded, never stored). moka's
++        // W-TinyLFU policy admits/evicts to keep the weighted size within budget.
+         let cache = Cache::builder()
+             .max_capacity(max_memory as u64)
+             .weigher(|_k: &Blake3Hash, tokens: &Arc<[TokenIdType]>| -> u32 {
+-                size_of_val(tokens.as_ref()).min(u32::MAX as usize) as u32
++                size_of_val(tokens.as_ref())
++                    .saturating_add(ENTRY_OVERHEAD_BYTES)
++                    .min(u32::MAX as usize) as u32
+             })
+             .build_with_hasher(PrefixHasher::default());
+ 
+@@ -131,6 +152,57 @@
+         }
+     }
+ 
++    /// Store `tokens` under `hash` (a segment key or a run key).
++    pub(super) fn insert(&self, hash: Blake3Hash, tokens: Arc<[TokenIdType]>) {
++        self.cache.insert(hash, tokens);
++    }
++
++    /// Key of one renderer segment's tokens.
++    ///
++    /// Prefix keys hash UTF-8 text, which never contains the byte `0xFF`; starting the
++    /// segment key with it keeps the two key spaces disjoint.
++    pub(super) fn segment_key(&self, text: &str, allow_special: bool) -> Blake3Hash {
++        let mut hasher = blake3::Hasher::new();
++        hasher.update(&[SEGMENT_KEY_TAG, allow_special as u8]);
++        hasher.update(text.as_bytes());
++        *hasher.finalize().as_bytes()
++    }
++
++    /// Key of a run of consecutive segments: the exact sequence of (`allow_special`, text) pairs,
++    /// each length-framed so that no two different runs hash the same bytes.
++    ///
++    /// Valid UTF-8 never contains the bytes `0xFE` / `0xFF`, so the tag keeps run keys disjoint from
++    /// prefix keys (UTF-8 text) and from segment keys (tag `0xFF`).
++    pub(super) fn run_key(&self, run: &[crate::EncodeSegment<'_>]) -> Blake3Hash {
++        let mut hasher = blake3::Hasher::new();
++        hasher.update(&[RUN_KEY_TAG]);
++        for segment in run {
++            hasher.update(&[segment.allow_special as u8]);
++            hasher.update(&(segment.text.len() as u64).to_le_bytes());
++            hasher.update(segment.text.as_bytes());
++        }
++        *hasher.finalize().as_bytes()
++    }
++
++    pub(super) fn get(&self, key: &Blake3Hash) -> Option<Arc<[TokenIdType]>> {
++        self.cache.get(key)
++    }
++
++    /// Count one lookup in the hit / miss counters and notify the observers.
++    pub(super) fn record_lookup(&self, hit: bool) {
++        if hit {
++            self.hits.fetch_add(1, Ordering::Relaxed);
++            if let Some(cb) = &self.on_hit {
++                cb();
++            }
++        } else {
++            self.misses.fetch_add(1, Ordering::Relaxed);
++            if let Some(cb) = &self.on_miss {
++                cb();
++            }
++        }
++    }
++
+     /// Install hit/miss callbacks. Replaces any previously-set observers.
+     pub fn set_observer(&mut self, on_hit: CacheEventFn, on_miss: CacheEventFn) {
+         self.on_hit = Some(on_hit);
+@@ -406,6 +478,8 @@
+     pub hits: u64,
+     pub misses: u64,
+     pub entries: usize,
++    /// Weighted size: the token bytes of every entry plus `ENTRY_OVERHEAD_BYTES` per entry.
++    /// An approximation of resident memory, not an exact measure of it.
+     pub memory_bytes: usize,
+     pub hit_rate: f64,
+ }
+--- a/dynamo-tokenizers-1.8.1/src/cache/mod.rs
++++ b/dynamo-tokenizers-1.8.1/src/cache/mod.rs
+@@ -41,10 +41,20 @@
+ //!   An empty list disables L1: `encode`/`encode_batch` short-circuit straight
+ //!   to the inner tokenizer with no lookup, no miss-counter bump, and no
+ //!   insert attempt.
+-//! - `encode_segments` always passes through to the inner tokenizer without
+-//!   caching. Flattening segments for L1 would discard their special-token
+-//!   trust boundaries.
+-//! - `max_memory_bytes` — L1 byte budget; entries evicted via approximate LRU.
++//! - `encode_segments` caches whole segments instead of prefixes: each segment of at
++//!   least 128 bytes is keyed by its exact text and `allow_special` flag (a key space
++//!   disjoint from prefix keys), so every turn of a multi-turn conversation re-encodes
++//!   only its new segments. Flattening segments for prefix matching would discard their
++//!   special-token trust boundaries, and segment caching never needs to: backends
++//!   encode segments independently. Each maximal run of consecutive shorter segments
++//!   (control markers) is cached as one entry keyed by the exact sequence of its
++//!   segments, because a conversation re-renders thousands of them every turn and an
++//!   entry per marker would cost more than encoding it. Segments are cached only while
++//!   L1 is active (a non-empty special-token set), so an empty set still disables all
++//!   caching.
++//! - `max_memory_bytes` — L1 byte budget, an approximation: each entry is charged its token
++//!   bytes plus a fixed per-entry overhead (see `ENTRY_OVERHEAD_BYTES` in `l1.rs`); entries
++//!   evicted via approximate LRU.
+ //!
+ //! # Provenance
+ //!
+@@ -64,15 +74,23 @@
+     traits::{DecodeResult, Decoder, Encoder, Tokenizer},
+ };
+ 
++/// Smallest segment (in bytes) that [`CachedTokenizer::encode_segments`] caches on its own.
++/// Shorter segments, such as control markers, are cached only as part of a run of
++/// consecutive short segments: one entry per marker would cost more than encoding it.
++const MIN_CACHED_SEGMENT_BYTES: usize = 128;
++
+ /// Token-level cache usage for one successful encode.
+ ///
+-/// A partial cache hit reports both cached prefix tokens and uncached suffix tokens.
+-/// Their sum always equals the number of tokens returned by the encode operation.
++/// A partial cache hit reports both cached and uncached tokens: a cached prefix and a freshly
++/// encoded suffix, or the segments and runs of segments that `encode_segments` took from the
++/// cache and those it encoded. Their sum always equals the number of tokens returned by the
++/// encode operation.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub struct CacheTokenUsage {
+-    /// Tokens returned from the cached prefix.
++    /// Tokens returned from the cache (a prefix, or reused segment and run entries).
+     pub cached_tokens: usize,
+-    /// Tokens freshly encoded from the uncached suffix.
++    /// Tokens freshly encoded (the suffix after a prefix hit, or the segments and runs that
++    /// were not cached).
+     pub uncached_tokens: usize,
+ }
+ 
+@@ -141,6 +159,10 @@
+     /// Install hit/miss callbacks so each L1 lookup pushes an event into the
+     /// supplied closures (e.g. `Prometheus::Counter::inc`). Replaces any
+     /// previously-set observer.
++    ///
++    /// `encode` pushes one event per lookup. `encode_segments` pushes one event per call, a
++    /// hit when at least one segment or run entry was reused, so for segmented encodes the
++    /// token observer ([`Self::with_token_observer`]) is the informative signal.
+     pub fn with_observer(mut self, on_hit: CacheEventFn, on_miss: CacheEventFn) -> Self {
+         self.l1.set_observer(on_hit, on_miss);
+         self
+@@ -253,14 +275,100 @@
+     }
+ 
+     fn encode_segments(&self, segments: &[EncodeSegment<'_>]) -> Result<Encoding> {
+-        // L1 indexes flattened string offsets and cannot preserve each
+-        // segment's allow_special boundary. Keep the operation correct by
+-        // delegating without populating or consulting the cache.
+-        let encoding = self.inner.encode_segments(segments)?;
+-        if self.l1_enabled {
++        if !self.l1_enabled {
++            return self.inner.encode_segments(segments);
++        }
++
++        // Nothing to cache without segments: the inner tokenizer decides what they mean (an
++        // error for a backend without segmented encoding), and the token observer hears of it
++        // as of any other successful encode, as in the pass-through of 1.8.1.
++        if segments.is_empty() {
++            let encoding = self.inner.encode_segments(segments)?;
+             self.observe_token_usage(0, encoding.token_ids().len());
++            return Ok(encoding);
+         }
+-        Ok(encoding)
++
++        // Exactness needs every segment to be encoded on its own and nothing to be added to the
++        // joined ids, so that `encode_segments(a ++ b) == encode_segments(a) ++ encode_segments(b)`
++        // for whole segments. Checked in the sources of the locked backends: TikToken encodes every
++        // segment on its own; fastokens 0.3.2 does too, with `add_special_tokens = false`, where
++        // its post-processor is the identity; basetenkenizer 0.2.8 post-processes the joined ids
++        // only when `add_special_tokens` is set, and `validate_prefix_cache` refuses to wrap such
++        // a tokenizer; HF has no `encode_segments` and fails as it did uncached. A backend that
++        // truncates, pads or adds tokens to the joined ids breaks this (fastokens 0.3.5 applies
++        // the truncation and padding of `tokenizer.json`); prefix caching in `encode` rests on
++        // the same assumption.
++        let mut ids: Vec<TokenIdType> = Vec::new();
++        let mut cached_tokens = 0;
++        let mut looked_up = false;
++        let mut hit = false;
++        let mut run_start = 0;
++        for (index, segment) in segments.iter().enumerate() {
++            if segment.text.len() < MIN_CACHED_SEGMENT_BYTES {
++                continue;
++            }
++            if run_start < index {
++                self.encode_run(
++                    &segments[run_start..index],
++                    &mut ids,
++                    &mut cached_tokens,
++                    &mut hit,
++                )?;
++            }
++            run_start = index + 1;
++            looked_up = true;
++            let key = self.l1.segment_key(segment.text, segment.allow_special);
++            if let Some(tokens) = self.l1.get(&key) {
++                hit = true;
++                cached_tokens += tokens.len();
++                ids.extend_from_slice(&tokens);
++            } else {
++                let encoding = self.inner.encode_segments(std::slice::from_ref(segment))?;
++                let tokens: Arc<[TokenIdType]> = encoding.token_ids().into();
++                ids.extend_from_slice(&tokens);
++                self.l1.insert(key, tokens);
++            }
++        }
++        if run_start < segments.len() {
++            self.encode_run(
++                &segments[run_start..],
++                &mut ids,
++                &mut cached_tokens,
++                &mut hit,
++            )?;
++            looked_up = true;
++        }
++        if looked_up {
++            self.l1.record_lookup(hit);
++        }
++        self.observe_token_usage(cached_tokens, ids.len());
++        Ok(Encoding::Sp(ids))
++    }
++}
++
++impl CachedTokenizer {
++    /// Appends the ids of a run of consecutive short segments, served from the cache when the exact
++    /// run was encoded before. Backends encode segments independently, so the ids of a run are the
++    /// concatenation of the ids of its segments and do not depend on the neighbours of the run.
++    fn encode_run(
++        &self,
++        run: &[EncodeSegment<'_>],
++        ids: &mut Vec<TokenIdType>,
++        cached_tokens: &mut usize,
++        hit: &mut bool,
++    ) -> Result<()> {
++        let key = self.l1.run_key(run);
++        if let Some(tokens) = self.l1.get(&key) {
++            *hit = true;
++            *cached_tokens += tokens.len();
++            ids.extend_from_slice(&tokens);
++        } else {
++            let encoding = self.inner.encode_segments(run)?;
++            let tokens: Arc<[TokenIdType]> = encoding.token_ids().into();
++            ids.extend_from_slice(&tokens);
++            self.l1.insert(key, tokens);
++        }
++        Ok(())
+     }
+ }
+ 
+@@ -283,6 +391,84 @@
+ 
+     struct SegmentTokenizer;
+ 
++    /// Encodes a segment as the bytes of its text and nothing else, so an empty text has no ids.
++    struct TextBytesTokenizer;
++
++    /// Encodes a segment as its `allow_special` flag followed by its bytes, so two different
++    /// segment sequences never produce the same ids and a wrong cache entry is always visible.
++    struct ByteSegmentTokenizer;
++
++    impl Encoder for ByteSegmentTokenizer {
++        fn encode(&self, input: &str) -> Result<Encoding> {
++            Ok(Encoding::Sp(input.bytes().map(u32::from).collect()))
++        }
++
++        fn encode_batch(&self, inputs: &[&str]) -> Result<Vec<Encoding>> {
++            inputs.iter().map(|input| self.encode(input)).collect()
++        }
++
++        fn encode_segments(&self, segments: &[EncodeSegment<'_>]) -> Result<Encoding> {
++            let ids = segments
++                .iter()
++                .flat_map(|segment| {
++                    std::iter::once(1000 + segment.allow_special as u32)
++                        .chain(segment.text.bytes().map(u32::from))
++                })
++                .collect();
++            Ok(Encoding::Sp(ids))
++        }
++    }
++
++    impl Decoder for ByteSegmentTokenizer {
++        fn decode(
++            &self,
++            _token_ids: &[TokenIdType],
++            _skip_special_tokens: bool,
++        ) -> Result<DecodeResult> {
++            Ok(DecodeResult::Complete(String::new()))
++        }
++    }
++
++    impl Tokenizer for ByteSegmentTokenizer {
++        fn validate_prefix_cache(&self) -> Result<()> {
++            Ok(())
++        }
++    }
++
++    impl Encoder for TextBytesTokenizer {
++        fn encode(&self, input: &str) -> Result<Encoding> {
++            Ok(Encoding::Sp(input.bytes().map(u32::from).collect()))
++        }
++
++        fn encode_batch(&self, inputs: &[&str]) -> Result<Vec<Encoding>> {
++            inputs.iter().map(|input| self.encode(input)).collect()
++        }
++
++        fn encode_segments(&self, segments: &[EncodeSegment<'_>]) -> Result<Encoding> {
++            let ids = segments
++                .iter()
++                .flat_map(|segment| segment.text.bytes().map(u32::from))
++                .collect();
++            Ok(Encoding::Sp(ids))
++        }
++    }
++
++    impl Decoder for TextBytesTokenizer {
++        fn decode(
++            &self,
++            _token_ids: &[TokenIdType],
++            _skip_special_tokens: bool,
++        ) -> Result<DecodeResult> {
++            Ok(DecodeResult::Complete(String::new()))
++        }
++    }
++
++    impl Tokenizer for TextBytesTokenizer {
++        fn validate_prefix_cache(&self) -> Result<()> {
++            Ok(())
++        }
++    }
++
+     impl Encoder for SegmentTokenizer {
+         fn encode(&self, input: &str) -> Result<Encoding> {
+             Ok(Encoding::Sp(vec![input.len() as u32]))
+@@ -412,41 +598,427 @@
+         );
+     }
+ 
++    /// `text` repeated past the segment-caching threshold.
++    fn long_text(text: &str) -> String {
++        text.repeat(MIN_CACHED_SEGMENT_BYTES / text.len() + 1)
++    }
++
+     #[test]
+-    fn segmented_encoding_passes_through_without_caching() {
++    fn segmented_encoding_without_specials_passes_through() {
+         let inner: Arc<dyn Tokenizer> = Arc::new(SegmentTokenizer);
++        let user = long_text("user content ");
+         let segments = [
+             EncodeSegment::new("<ctl>", true),
+-            EncodeSegment::new("user content", false),
++            EncodeSegment::new(&user, false),
+         ];
+         let expected = inner.encode_segments(&segments).unwrap();
++        let (cached, events) = collect_token_usage(
++            CachedTokenizer::new(inner, Vec::new(), 4096)
++                .expect("test tokenizer supports prefix caching"),
++        );
+ 
+-        for special_tokens in [Vec::new(), vec!["<ctl>".to_string()]] {
+-            let l1_enabled = !special_tokens.is_empty();
+-            let (cached, events) = collect_token_usage(
+-                CachedTokenizer::new(inner.clone(), special_tokens, 4096)
+-                    .expect("test tokenizer supports prefix caching"),
+-            );
++        for _ in 0..2 {
+             let actual = cached.encode_segments(&segments).unwrap();
++            assert_eq!(actual.token_ids(), expected.token_ids());
++        }
++        let stats = cached.cache_stats();
++        assert_eq!((stats.entries, stats.hits, stats.misses), (0, 0, 0));
++        assert!(events.lock().unwrap().is_empty());
++    }
+ 
++    #[test]
++    fn segmented_encoding_caches_long_segments_and_matches_inner() {
++        let inner: Arc<dyn Tokenizer> = Arc::new(SegmentTokenizer);
++        let user = long_text("user content ");
++        let tool = long_text("<ctl> tool output ");
++        // The same text with and without allow_special encodes differently, so the
++        // flag must be part of the key. Runs of consecutive short segments are cached as
++        // one entry each, keyed by the exact run.
++        let segments = [
++            EncodeSegment::new("<ctl>", true),
++            EncodeSegment::new(&user, false),
++            EncodeSegment::new("<ctl>", true),
++            EncodeSegment::new("short", false),
++            EncodeSegment::new(&tool, false),
++            EncodeSegment::new(&tool, true),
++            EncodeSegment::new("<end>", true),
++        ];
++        let expected = inner.encode_segments(&segments).unwrap();
++        let (cached, events) = collect_token_usage(
++            CachedTokenizer::new(inner.clone(), vec!["<ctl>".to_string()], 4096)
++                .expect("test tokenizer supports prefix caching"),
++        );
++
++        let first = cached.encode_segments(&segments).unwrap();
++        let second = cached.encode_segments(&segments).unwrap();
++        assert_eq!(first.token_ids(), expected.token_ids());
++        assert_eq!(second.token_ids(), expected.token_ids());
++
++        let stats = cached.cache_stats();
++        // Three long segments and three runs of short segments ([0], [2, 3], [6]).
++        assert_eq!(stats.entries, 6);
++        assert_eq!((stats.hits, stats.misses), (1, 1));
++        // The mock encodes each segment as two ids: the three long segments are six ids and
++        // the runs (1 + 2 + 1 segments) are eight, all served from the cache on the second call.
++        let total = expected.token_ids().len();
++        assert_eq!(total, 2 * segments.len());
++        assert_eq!(
++            events.lock().unwrap().as_slice(),
++            &[
++                CacheTokenUsage {
++                    cached_tokens: 0,
++                    uncached_tokens: total,
++                },
++                CacheTokenUsage {
++                    cached_tokens: total,
++                    uncached_tokens: 0,
++                },
++            ]
++        );
++    }
++
++    #[test]
++    fn a_request_of_short_segments_only_hits_through_its_run_entry() {
++        // No segment reaches the caching threshold, so the whole request is one run entry: the
++        // second call is a hit (and all of its tokens come from the cache) although no long
++        // segment was looked up.
++        let (inner, cached) = byte_segment_cache();
++        let (cached, events) = collect_token_usage(cached);
++        let segments = [
++            EncodeSegment::new("<ctl>", true),
++            EncodeSegment::new("short", false),
++        ];
++        let expected = inner.encode_segments(&segments).unwrap();
++        for _ in 0..2 {
++            let actual = cached.encode_segments(&segments).unwrap();
+             assert_eq!(actual.token_ids(), expected.token_ids());
+-            let stats = cached.cache_stats();
+-            assert_eq!(stats.entries, 0);
+-            assert_eq!(stats.hits, 0);
+-            assert_eq!(stats.misses, 0);
+-            let events = events.lock().unwrap();
+-            if l1_enabled {
++        }
++        let stats = cached.cache_stats();
++        assert_eq!((stats.entries, stats.hits, stats.misses), (1, 1, 1));
++        let total = expected.token_ids().len();
++        assert_eq!(
++            events.lock().unwrap().as_slice(),
++            &[
++                CacheTokenUsage {
++                    cached_tokens: 0,
++                    uncached_tokens: total,
++                },
++                CacheTokenUsage {
++                    cached_tokens: total,
++                    uncached_tokens: 0,
++                },
++            ]
++        );
++    }
++
++    #[test]
++    fn short_runs_are_keyed_by_their_exact_segments() {
++        let (inner, cached) = byte_segment_cache();
++        let user = long_text("user content ");
++        // The runs differ only in where the segment boundary lies, in a flag, or in one byte of
++        // text; the mock's ids depend on all of them, so any key collision (for example from
++        // hashing the texts without framing) would return the wrong ids.
++        let runs: [&[EncodeSegment<'_>]; 5] = [
++            &[
++                EncodeSegment::new("ab", false),
++                EncodeSegment::new("c", false),
++            ],
++            &[
++                EncodeSegment::new("a", false),
++                EncodeSegment::new("bc", false),
++            ],
++            &[EncodeSegment::new("abc", false)],
++            &[
++                EncodeSegment::new("ab", true),
++                EncodeSegment::new("c", false),
++            ],
++            &[
++                EncodeSegment::new("ab", false),
++                EncodeSegment::new("d", false),
++            ],
++        ];
++        for _ in 0..2 {
++            for run in runs {
++                let mut segments = vec![EncodeSegment::new(&user, false)];
++                segments.extend_from_slice(run);
++                segments.push(EncodeSegment::new(&user, true));
+                 assert_eq!(
+-                    events.as_slice(),
+-                    &[CacheTokenUsage {
+-                        cached_tokens: 0,
+-                        uncached_tokens: expected.token_ids().len(),
+-                    }]
++                    cached.encode_segments(&segments).unwrap().token_ids(),
++                    inner.encode_segments(&segments).unwrap().token_ids(),
++                    "run {run:?}"
+                 );
+-            } else {
+-                assert!(events.is_empty());
+             }
+         }
++        // Two long segments plus five distinct runs.
++        assert_eq!(cached.cache_stats().entries, 7);
++    }
++
++    #[test]
++    fn segments_of_the_threshold_length_are_cached_alone() {
++        let (inner, cached) = byte_segment_cache();
++        let at_threshold = "x".repeat(MIN_CACHED_SEGMENT_BYTES);
++        let below = "x".repeat(MIN_CACHED_SEGMENT_BYTES - 1);
++        // At the threshold the segment gets an entry of its own, between the entries of the runs
++        // of short segments around it.
++        let segments = [
++            EncodeSegment::ordinary("a"),
++            EncodeSegment::ordinary(&at_threshold),
++            EncodeSegment::ordinary("b"),
++        ];
++        assert_matches_inner(&inner, &cached, &segments);
++        assert_eq!(cached.cache_stats().entries, 3);
++        // One byte shorter it is part of a single run with its neighbours.
++        let (inner, cached) = byte_segment_cache();
++        let segments = [
++            EncodeSegment::ordinary("a"),
++            EncodeSegment::ordinary(&below),
++            EncodeSegment::ordinary("b"),
++        ];
++        assert_matches_inner(&inner, &cached, &segments);
++        assert_eq!(cached.cache_stats().entries, 1);
++    }
++
++    #[test]
++    fn segment_entries_do_not_collide_with_prefix_entries() {
++        let inner: Arc<dyn Tokenizer> = Arc::new(SegmentTokenizer);
++        let cached = CachedTokenizer::new(inner.clone(), vec!["<ctl>".to_string()], 4096)
++            .expect("test tokenizer supports prefix caching");
++        // `encode` caches the prefix ending at "<ctl>"; a segment with the same text must
++        // still get the segment encoding, not the prefix entry's tokens.
++        let text = long_text("prefix text ") + "<ctl>";
++        cached.encode(&(text.clone() + " suffix")).unwrap();
++        for allow_special in [false, true] {
++            let segment = [EncodeSegment::new(&text, allow_special)];
++            for _ in 0..2 {
++                assert_eq!(
++                    cached.encode_segments(&segment).unwrap().token_ids(),
++                    inner.encode_segments(&segment).unwrap().token_ids()
++                );
++            }
++        }
++    }
++
++    /// The cached and the uncached tokenizer must agree on `segments`.
++    fn assert_matches_inner(
++        inner: &Arc<dyn Tokenizer>,
++        cached: &CachedTokenizer,
++        segments: &[EncodeSegment<'_>],
++    ) {
++        assert_eq!(
++            cached.encode_segments(segments).unwrap().token_ids(),
++            inner.encode_segments(segments).unwrap().token_ids(),
++            "{segments:?}"
++        );
++    }
++
++    /// A `ByteSegmentTokenizer` behind a cache with one special token and a roomy budget.
++    fn byte_segment_cache() -> (Arc<dyn Tokenizer>, CachedTokenizer) {
++        let inner: Arc<dyn Tokenizer> = Arc::new(ByteSegmentTokenizer);
++        let cached = CachedTokenizer::new(inner.clone(), vec!["<ctl>".to_string()], 1 << 20)
++            .expect("test tokenizer supports prefix caching");
++        (inner, cached)
++    }
++
++    #[test]
++    fn run_keys_are_length_framed() {
++        let (inner, cached) = byte_segment_cache();
++        let long = "x".repeat(MIN_CACHED_SEGMENT_BYTES + 72);
++        let long = EncodeSegment::new(&long, false);
++        // Without a length in front of each text, the bytes `flag ++ text` of two different
++        // runs can coincide when a text contains U+0000 or U+0001: ["a\0b"] and ["a", "b"] would
++        // hash the same bytes and share an entry, and the mock's ids tell them apart.
++        for runs in [
++            [
++                &[EncodeSegment::ordinary("a\u{0}b")][..],
++                &[EncodeSegment::ordinary("a"), EncodeSegment::ordinary("b")][..],
++            ],
++            [
++                &[EncodeSegment::ordinary("a\u{1}b")][..],
++                &[EncodeSegment::ordinary("a"), EncodeSegment::control("b")][..],
++            ],
++        ] {
++            for run in runs {
++                let mut segments = vec![long];
++                segments.extend_from_slice(run);
++                segments.push(long);
++                assert_matches_inner(&inner, &cached, &segments);
++            }
++        }
++    }
++
++    #[test]
++    fn segment_keys_are_disjoint_from_prefix_keys() {
++        let (inner, cached) = byte_segment_cache();
++        let text = "y".repeat(MIN_CACHED_SEGMENT_BYTES + 72) + "<ctl>";
++        // `encode` caches the prefix "\u{1}" ++ text, whose bytes are what a segment key would
++        // hash for this text and `allow_special = true` if it carried no tag of its own.
++        cached.encode(&format!("\u{1}{text} suffix")).unwrap();
++        assert_matches_inner(&inner, &cached, &[EncodeSegment::control(&text)]);
++    }
++
++    #[test]
++    fn run_keys_are_disjoint_from_prefix_keys() {
++        let (inner, cached) = byte_segment_cache();
++        // The run [("x<ctl>", allow_special = false)] hashes the bytes 00 | 06 00 00 00 00 00 00 00
++        // | "x<ctl>" after its tag; `encode` caches exactly that byte string as a prefix.
++        cached
++            .encode("\u{0}\u{6}\u{0}\u{0}\u{0}\u{0}\u{0}\u{0}\u{0}x<ctl> suffix")
++            .unwrap();
++        assert_matches_inner(&inner, &cached, &[EncodeSegment::ordinary("x<ctl>")]);
++    }
++
++    #[test]
++    fn empty_segments_are_forwarded_to_the_inner_tokenizer() {
++        // A backend without segmented encoding fails on every input, an empty one included.
++        let failing = CachedTokenizer::new(Arc::new(FailingTokenizer), vec!["<ctl>".into()], 4096)
++            .expect("test tokenizer supports prefix caching");
++        assert!(failing.encode_segments(&[]).is_err());
++        // A backend that supports it answers an empty input itself; nothing is cached, and the
++        // token observer hears of the successful encode (and not of the failed one).
++        let (_, cached) = byte_segment_cache();
++        let (cached, events) = collect_token_usage(cached);
++        assert!(cached.encode_segments(&[]).unwrap().token_ids().is_empty());
++        let stats = cached.cache_stats();
++        assert_eq!((stats.entries, stats.hits, stats.misses), (0, 0, 0));
++        assert_eq!(
++            events.lock().unwrap().as_slice(),
++            &[CacheTokenUsage {
++                cached_tokens: 0,
++                uncached_tokens: 0,
++            }]
++        );
++        let (failing, events) = collect_token_usage(failing);
++        assert!(failing.encode_segments(&[]).is_err());
++        assert!(events.lock().unwrap().is_empty());
++    }
++
++    #[test]
++    fn small_entries_are_charged_a_fixed_overhead_against_the_budget() {
++        let inner: Arc<dyn Tokenizer> = Arc::new(ByteSegmentTokenizer);
++        let budget = 64 << 10;
++        let cached = CachedTokenizer::new(inner.clone(), vec!["<ctl>".to_string()], budget)
++            .expect("test tokenizer supports prefix caching");
++        let long = long_text("user content ");
++        // Thousands of distinct runs of a few tokens each. Weighed by their 4 bytes per token
++        // alone, about 3,000 of them would fit in this budget.
++        for i in 0..5000 {
++            let marker = format!("m{i}");
++            let segments = [
++                EncodeSegment::ordinary(&long),
++                EncodeSegment::control(&marker),
++                EncodeSegment::control(&long),
++            ];
++            assert_matches_inner(&inner, &cached, &segments);
++        }
++        let stats = cached.cache_stats();
++        assert!(stats.memory_bytes <= budget, "{stats:?}");
++        assert!(
++            stats.entries <= budget / l1::ENTRY_OVERHEAD_BYTES,
++            "{stats:?}"
++        );
++        // A budget below the overhead of one entry admits nothing, not even an entry without ids
++        // (which would otherwise weigh nothing).
++        let bare: Arc<dyn Tokenizer> = Arc::new(TextBytesTokenizer);
++        let tiny = CachedTokenizer::new(bare.clone(), vec!["<ctl>".to_string()], 1)
++            .expect("test tokenizer supports prefix caching");
++        assert_matches_inner(&bare, &tiny, &[EncodeSegment::ordinary("")]);
++        assert_eq!(tiny.cache_stats().entries, 0);
++    }
++
++    /// Deterministic xorshift generator for the randomized test.
++    struct Rng(u64);
++
++    impl Rng {
++        fn next(&mut self) -> u64 {
++            self.0 ^= self.0 << 13;
++            self.0 ^= self.0 >> 7;
++            self.0 ^= self.0 << 17;
++            self.0
++        }
++
++        fn below(&mut self, n: usize) -> usize {
++            (self.next() % n as u64) as usize
++        }
++    }
++
++    /// Short text built from the bytes the key framing has to keep apart (U+0000, U+0001), a
++    /// control-token spelling, multibyte characters and plain words; one time in four it is
++    /// stretched to the neighbourhood of the 128-byte caching threshold, well past it, or given
++    /// a 64-byte head that it shares with other texts, which then differ only after it.
++    fn random_text(rng: &mut Rng) -> String {
++        const PIECES: [&str; 10] = [
++            "a", "b", "ab", "\u{0}", "\u{1}", "\u{6}", "<ctl>", "é", "中", " word",
++        ];
++        let mut text = String::new();
++        for _ in 0..rng.below(4) {
++            text.push_str(PIECES[rng.below(PIECES.len())]);
++        }
++        match rng.below(16) {
++            0 | 1 => "a".repeat(MIN_CACHED_SEGMENT_BYTES - 2 + rng.below(4)),
++            2 => long_text(&format!("{text}x")),
++            3 => format!("{}{text}", "a".repeat(64)),
++            _ => text,
++        }
++    }
++
++    /// Feeds `rounds` random segment lists, drawn partly from earlier ones so that entries are
++    /// hit, evicted and hit again, plus the occasional prefix-cache `encode` of the same bytes.
++    fn check_random_segments(
++        inner: &Arc<dyn Tokenizer>,
++        cached: &CachedTokenizer,
++        seed: u64,
++        rounds: usize,
++    ) {
++        let mut rng = Rng(seed);
++        let mut pool: Vec<(String, bool)> = Vec::new();
++        for _ in 0..rounds {
++            let mut owned: Vec<(String, bool)> = Vec::new();
++            for _ in 0..rng.below(8) {
++                let piece = if !pool.is_empty() && rng.below(2) == 0 {
++                    pool[rng.below(pool.len())].clone()
++                } else {
++                    let piece = (random_text(&mut rng), rng.below(2) == 1);
++                    if pool.len() < 300 {
++                        pool.push(piece.clone());
++                    }
++                    piece
++                };
++                owned.push(piece);
++            }
++            let segments: Vec<EncodeSegment<'_>> = owned
++                .iter()
++                .map(|(text, allow_special)| EncodeSegment::new(text, *allow_special))
++                .collect();
++            assert_matches_inner(inner, cached, &segments);
++            if rng.below(4) == 0 {
++                let joined: String = owned.iter().map(|(text, _)| text.as_str()).collect();
++                assert_eq!(
++                    cached.encode(&joined).unwrap().token_ids(),
++                    inner.encode(&joined).unwrap().token_ids(),
++                    "{joined:?}"
++                );
++            }
++        }
++    }
++
++    #[test]
++    fn random_segment_lists_match_the_inner_tokenizer() {
++        let inner: Arc<dyn Tokenizer> = Arc::new(ByteSegmentTokenizer);
++        // Budgets from nothing fits to everything fits; the middle ones evict all the time.
++        for budget in [0, 1, 2 << 10, 64 << 10, 1 << 20] {
++            let cached = CachedTokenizer::new(inner.clone(), vec!["<ctl>".to_string()], budget)
++                .expect("test tokenizer supports prefix caching");
++            check_random_segments(&inner, &cached, 0x5EED ^ budget as u64, 1500);
++            // Four threads sharing the one cache.
++            std::thread::scope(|scope| {
++                for thread in 0..4 {
++                    let (inner, cached) = (&inner, &cached);
++                    scope.spawn(move || {
++                        check_random_segments(inner, cached, 77 + thread + budget as u64, 500)
++                    });
++                }
++            });
++        }
+     }
+ 
+     #[test]
+--- a/source/lib/runtime/src/pipeline/network/tcp/server.rs
++++ b/source/lib/runtime/src/pipeline/network/tcp/server.rs
+@@ -762,6 +762,12 @@
+ ) -> Result<()> {
+     let listener = tokio::net::TcpListener::bind(addr)
+         .await
++        .and_then(|listener| {
++            // Bursts of response connections can exceed Tokio's default backlog
++            // before the accept task is scheduled. The OS still caps this value.
++            socket2::SockRef::from(&listener).listen(4096)?;
++            Ok(listener)
++        })
+         .map_err(|e| anyhow::anyhow!("Failed to start TcpListender on {}: {}", addr, e));
+ 
+     let listener = match listener {

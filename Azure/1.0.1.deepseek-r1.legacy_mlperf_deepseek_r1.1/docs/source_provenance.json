@@ -1,0 +1,13 @@
+{
+  "submission_id": "3e911f48-d2d7-4977-8059-80d93d5447e2",
+  "historical_setups_dirty_preserved": true,
+  "measurement_time_dirty_diff_available": false,
+  "exact_upstream_patch_provenance_verified": false,
+  "patch_sha256": {
+    "fused_moe_layer.diff": "b3b77c1ce4444b45883c973d19c0a8b85128833b648e144d4dd9f15e7cdc102a",
+    "fused_moe_layer.py": "b682a0b8d201649a32fe0d0c8b6908ebaa9da036f33276867820b1faf3fa93aa",
+    "scaled_mm_aiter.diff": "99161986de86268fcf61cad9ee246685edf4b77884306cb02c7ade3ac29bf8f0",
+    "scaled_mm_aiter.py": "7ff5d74e8fb44aa094ec0843848d6c9e4b98c8250fddd7d88165420aa0c2d2e9"
+  },
+  "hash_scope": "Submitted patch files, not a contemporaneous hash of measurement-time mounts"
+}

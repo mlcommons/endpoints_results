@@ -1,0 +1,48 @@
+name: "deepseek-r1-offline"
+version: "1.0"
+type: "offline"
+
+model_params:
+  name: "deepseek-ai/DeepSeek-R1"       # must equal the server's --served-model-name
+  tokenizer_name: "data/DeepSeek-R1"    # set by run_benchmark.sh (the checkpoint's own tokenizer)
+  temperature: 0.0                      # greedy, as in the MLPerf DeepSeek-R1 reference
+  top_p: 1.0
+  max_new_tokens: 20000
+  streaming: "on"
+
+# Performance only. The client's predefined MLPerf DeepSeek-R1 set (4,388 pre-tokenized prompts from
+# AIME, MATH500, GPQA, MMLU-Pro and LiveCodeBench), sent as token ids to /v1/completions.
+datasets:
+  - name: "legacy_mlperf_deepseek_r1"
+    type: "performance"
+
+settings:
+  runtime:
+    n_samples_to_issue: 4388            # set by run_benchmark.sh (N_SAMPLES): whole passes over the 4,388 prompts
+    scheduler_random_seed: 10487924139932647040   # MLPerf Endpoints seed set A
+    dataloader_random_seed: 586478644936801402    # seed set A
+  load_pattern:
+    type: "max_throughput"              # Offline: all requests at t=0. run_benchmark.sh switches it to
+                                        # "concurrency" with CONCURRENCY=<C>.
+  client:
+    num_workers: 24                    # pin the resolved worker count recorded in the Azure runs
+    stream_all_chunks: true
+    warmup_connections: 0               # the default opens thousands of connections at start, which can
+                                        # time out the client's worker start-up
+    worker_initialization_timeout: 300
+  timeouts:
+    service_ready_timeout_s: 180
+    endpoint_response_idle_timeout_s: 600
+  warmup:
+    # Off: warmup would reuse performance-dataset prompts, which Endpoints v1.0 (§6.3.1) allows only
+    # with salting, and the client cannot salt pre-tokenized prompts.
+    enabled: false
+  steady_state:
+    enabled: true                       # report the steady-state window (§4.4); skipped for Offline
+
+endpoint_config:
+  endpoints:
+    - "http://localhost:8000"
+  api_type: "openai_completions"
+
+report_dir: "results/offline_dp8/"      # set by run_benchmark.sh

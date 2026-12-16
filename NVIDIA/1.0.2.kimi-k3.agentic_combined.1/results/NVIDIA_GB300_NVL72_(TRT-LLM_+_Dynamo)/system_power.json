@@ -1,0 +1,67 @@
+{
+  "system_desc_id": "GB300-NVL72_GB300-288GB_aarch64x48_TRTLLM-Dynamo",
+  "cooling": "liquid",
+  "node_sets": [
+    {
+      "node_set_id": 0,
+      "system_node_ensemble_id": 0,
+      "nodes_provisioned": 12,
+      "power_method": "published_system",
+      "published_power": {
+        "value_kw": 7.5,
+        "source_type": "vendor_spec",
+        "source": "https://docs.nvidia.com/mission-control/docs/systems-administration-guide/2.3.1/prs/faq.html#example-1-configuring-a-pd-for-a-gb200-gb300-nvl72-rack"
+      },
+      "nodes_in_published_rack": null,
+      "components": {
+        "cpu": {
+          "model": "NVIDIA Grace (ARM Neoverse-V2)",
+          "count_per_node": 2,
+          "tdp_per_unit": null
+        },
+        "accelerator": {
+          "model": "NVIDIA GB300",
+          "count_per_node": 4,
+          "tdp_per_unit": null,
+          "below_rated_tdp": null
+        },
+        "combined_cpu_accelerator": null,
+        "scale_up_network": null
+      }
+    }
+  ],
+  "scale_out": {
+    "present": true,
+    "cabling": "passive",
+    "required_bandwidth_tbps": 38.4,
+    "nics": {
+      "count_per_node": 4,
+      "bandwidth_per_nic_gbps": 800,
+      "counted": false
+    },
+    "switches": [
+      {
+        "model": "NVIDIA Spectrum SN5610",
+        "count": 1,
+        "bandwidth_tbps": 51.2,
+        "power_per_switch": {
+          "value_w": 900,
+          "source_type": "mlc_default",
+          "source": "D.4"
+        }
+      }
+    ]
+  },
+  "declared_provisioned_power": null,
+  "computed": {
+    "major_components_w": 0,
+    "overhead_fraction": 0.3,
+    "other_components_w": 0,
+    "published_node_power_w": 90000,
+    "scale_out_switch_power_w": 900,
+    "total_system_power_w": 90900
+  },
+  "provisioned_power_kw": 90.9,
+  "mlc_estimated_power": true,
+  "notes": "12 nodes at the published per-node (compute tray) power, 7.5 kW \u00d7 12 = 90.00 kW (Appendix E.6.3). The nodes also use the scale-out fabric: 38.4 Tb/s of NIC bandwidth needs 1 reference NVIDIA Spectrum SN5610 (passive cabling, 900 W, Appendix D.4), added outside the overhead base; the NICs are inside the published rack figure."
+}

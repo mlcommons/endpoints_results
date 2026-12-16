@@ -1,0 +1,67 @@
+{
+  "system_desc_id": "VR-NVL72_VR-288GB_aarch64x32_TRTLLM-Dynamo",
+  "cooling": "liquid",
+  "node_sets": [
+    {
+      "node_set_id": 0,
+      "system_node_ensemble_id": 0,
+      "nodes_provisioned": 8,
+      "power_method": "node_scaling",
+      "published_power": {
+        "value_kw": 227.0,
+        "source_type": "vendor_spec",
+        "source": "https://www.nvidia.com/en-us/data-center/vera-rubin-nvl72/"
+      },
+      "nodes_in_published_rack": 18,
+      "components": {
+        "cpu": {
+          "model": "NVIDIA Vera CPU",
+          "count_per_node": 2,
+          "tdp_per_unit": null
+        },
+        "accelerator": {
+          "model": "NVIDIA Rubin GPU",
+          "count_per_node": 4,
+          "tdp_per_unit": null,
+          "below_rated_tdp": null
+        },
+        "combined_cpu_accelerator": null,
+        "scale_up_network": null
+      }
+    }
+  ],
+  "scale_out": {
+    "present": true,
+    "cabling": "passive",
+    "required_bandwidth_tbps": 51.2,
+    "nics": {
+      "count_per_node": 8,
+      "bandwidth_per_nic_gbps": 800,
+      "counted": false
+    },
+    "switches": [
+      {
+        "model": "NVIDIA Spectrum SN5610",
+        "count": 1,
+        "bandwidth_tbps": 51.2,
+        "power_per_switch": {
+          "value_w": 900,
+          "source_type": "mlc_default",
+          "source": "D.4"
+        }
+      }
+    ]
+  },
+  "declared_provisioned_power": null,
+  "computed": {
+    "major_components_w": 0,
+    "overhead_fraction": 0.3,
+    "other_components_w": 0,
+    "published_node_power_w": 100889,
+    "scale_out_switch_power_w": 900,
+    "total_system_power_w": 101789
+  },
+  "provisioned_power_kw": 101.79,
+  "mlc_estimated_power": true,
+  "notes": "8 of 18 nodes: \u00a74.5.2.1 rack-level node scaling, 227 kW \u00d7 8/18 = 100.89 kW. The nodes also use the scale-out fabric: 51.2 Tb/s of NIC bandwidth needs 1 reference NVIDIA Spectrum SN5610 (passive cabling, 900 W, Appendix D.4), added outside the overhead base; the NICs are inside the published rack figure. Rack power: the NVIDIA Vera Rubin datasheet the source page links, Technical Specifications (page 8), Vera Rubin NVL72: MaxP: 227 kW."
+}

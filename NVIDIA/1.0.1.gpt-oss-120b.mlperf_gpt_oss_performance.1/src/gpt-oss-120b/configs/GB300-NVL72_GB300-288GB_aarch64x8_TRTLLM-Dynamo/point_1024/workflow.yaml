@@ -1,0 +1,250 @@
+version: '0.1'
+variables:
+  DYNAMO_CONTROL_IP_FILE:
+    value: ${{ artifacts.DYNAMO_CONTROL_IP.path }}
+artifacts:
+- name: FRONTEND_URLS
+  uri: file://frontend_urls.txt
+  content: ''
+- name: DYNAMO_CONTROL_IP
+  uri: file://dynamo_control_ip.txt
+  content: ''
+workflow:
+  name: dynamo_disagg_gptoss
+  tasks:
+  - name: snapshot_configs
+    resources:
+      nodes:
+        count: 1
+    operator:
+      name: host_bash
+    script:
+    - set -euo pipefail
+    - cp "${{ variables.TRTLLM_YAML_CTX }}" "${SFLOW_TASK_OUTPUT_DIR}/server-ctx.yaml"
+    - cp "${{ variables.TRTLLM_ENV_YAML_CTX }}" "${SFLOW_TASK_OUTPUT_DIR}/server-ctx-env.yaml"
+    - cp "${{ variables.TRTLLM_YAML_GEN }}" "${SFLOW_TASK_OUTPUT_DIR}/server-gen.yaml"
+    - cp "${{ variables.TRTLLM_ENV_YAML_GEN }}" "${SFLOW_TASK_OUTPUT_DIR}/server-gen-env.yaml"
+    - cp "${{ variables.ENDPOINT_CONFIG }}" "${SFLOW_TASK_OUTPUT_DIR}/client.yaml"
+    - cp "${{ variables.ENDPOINT_ENV_YAML }}" "${SFLOW_TASK_OUTPUT_DIR}/endpoint-env.yaml"
+    - if [ -f "${{ variables.DYNAMO_OVERLAY }}/overlay-receipt.json" ]; then cp "${{ variables.DYNAMO_OVERLAY }}/overlay-receipt.json" "${SFLOW_TASK_OUTPUT_DIR}/"; fi
+  - name: dynamo_infrastructure
+    resources:
+      nodes:
+        indices:
+        - 0
+    operator:
+      name: dynamo_container
+      ntasks: 1
+      ntasks_per_node: 1
+    script:
+    - set -euo pipefail
+    - export DYNAMO_CONTROL_IP_FILE=${{ artifacts.DYNAMO_CONTROL_IP.path }}
+    - bash ${{ variables.DYNAMO_KIT }}/launch-infra.sh "${SFLOW_TASK_OUTPUT_DIR}"
+    probes:
+      readiness:
+        log_watch:
+          regex_pattern: DYNAMO_INFRASTRUCTURE_READY
+        timeout: 600
+        interval: 2
+  - name: prefill_server
+    resources:
+      nodes:
+        indices:
+        - 0
+      gpus:
+        count: 1
+        indices:
+        - 0
+    operator:
+      name: trtllm_disagg_container
+      ntasks: 1
+      ntasks_per_node: 1
+    script:
+    - set -euo pipefail
+    - export PYTHONNOUSERSITE=1
+    - export MODEL_PATH=${{ variables.MODEL_PATH }} DYNAMO_KIT=${{ variables.DYNAMO_KIT }} DYNAMO_OVERLAY="${{ variables.DYNAMO_OVERLAY }}" DYNAMO_VERSION=${{ variables.DYNAMO_VERSION }}
+    - export DYNAMO_CONTROL_IP_FILE=${{ artifacts.DYNAMO_CONTROL_IP.path }} DYNAMO_STARTUP_TIMEOUT=${{ variables.DYNAMO_STARTUP_TIMEOUT }}
+    - export DYNAMO_DISCOVERY=${{ variables.DYNAMO_DISCOVERY }} DYNAMO_REQUEST_PLANE=${{ variables.DYNAMO_REQUEST_PLANE }} DYNAMO_EVENT_PLANE=${{ variables.DYNAMO_EVENT_PLANE }}
+    - export DYNAMO_ENDPOINT_TYPES=${{ variables.DYNAMO_ENDPOINT_TYPES }} DYNAMO_WORKER_FLAGS="${{ variables.DYNAMO_WORKER_FLAGS }}"
+    - ENV_EXPORTS=$(python3 ${{ variables.DYNAMO_KIT }}/tools/run_with_env.py ${{ variables.TRTLLM_ENV_YAML_CTX }} | tee /dev/stderr)
+    - eval "${ENV_EXPORTS}"
+    - bash ${{ variables.DYNAMO_KIT }}/launch-worker.sh prefill ${{ variables.TRTLLM_YAML_CTX }} "$(( ${{ variables.BASE_PORT }} + 0 ))" "0" 2>&1 | tee "${SFLOW_TASK_OUTPUT_DIR}/prefill_rank${SLURM_PROCID:-0}.log"
+    probes:
+      readiness:
+        log_watch:
+          regex_pattern: DYNAMO_WORKER_READY
+        timeout: 1860
+        interval: 5
+    depends_on:
+    - dynamo_infrastructure
+  - name: prefill_server_w1
+    resources:
+      nodes:
+        indices:
+        - 1
+      gpus:
+        count: 1
+        indices:
+        - 0
+    operator:
+      name: trtllm_disagg_container
+      ntasks: 1
+      ntasks_per_node: 1
+    script:
+    - set -euo pipefail
+    - export PYTHONNOUSERSITE=1
+    - export MODEL_PATH=${{ variables.MODEL_PATH }} DYNAMO_KIT=${{ variables.DYNAMO_KIT }} DYNAMO_OVERLAY="${{ variables.DYNAMO_OVERLAY }}" DYNAMO_VERSION=${{ variables.DYNAMO_VERSION }}
+    - export DYNAMO_CONTROL_IP_FILE=${{ artifacts.DYNAMO_CONTROL_IP.path }} DYNAMO_STARTUP_TIMEOUT=${{ variables.DYNAMO_STARTUP_TIMEOUT }}
+    - export DYNAMO_DISCOVERY=${{ variables.DYNAMO_DISCOVERY }} DYNAMO_REQUEST_PLANE=${{ variables.DYNAMO_REQUEST_PLANE }} DYNAMO_EVENT_PLANE=${{ variables.DYNAMO_EVENT_PLANE }}
+    - export DYNAMO_ENDPOINT_TYPES=${{ variables.DYNAMO_ENDPOINT_TYPES }} DYNAMO_WORKER_FLAGS="${{ variables.DYNAMO_WORKER_FLAGS }}"
+    - ENV_EXPORTS=$(python3 ${{ variables.DYNAMO_KIT }}/tools/run_with_env.py ${{ variables.TRTLLM_ENV_YAML_CTX }} | tee /dev/stderr)
+    - eval "${ENV_EXPORTS}"
+    - bash ${{ variables.DYNAMO_KIT }}/launch-worker.sh prefill ${{ variables.TRTLLM_YAML_CTX }} "$(( ${{ variables.BASE_PORT }} + 1 ))" "0" 2>&1 | tee "${SFLOW_TASK_OUTPUT_DIR}/prefill_w1_rank${SLURM_PROCID:-0}.log"
+    probes:
+      readiness:
+        log_watch:
+          regex_pattern: DYNAMO_WORKER_READY
+        timeout: 1860
+        interval: 5
+    depends_on:
+    - dynamo_infrastructure
+  - name: decode_server
+    resources:
+      nodes:
+        indices:
+        - 0
+        - 1
+      gpus:
+        count: 6
+        indices:
+        - 1
+        - 2
+        - 3
+    operator:
+      name: trtllm_disagg_container
+      ntasks: 6
+      ntasks_per_node: 3
+    script:
+    - set -euo pipefail
+    - export PYTHONNOUSERSITE=1
+    - export MODEL_PATH=${{ variables.MODEL_PATH }} DYNAMO_KIT=${{ variables.DYNAMO_KIT }} DYNAMO_OVERLAY="${{ variables.DYNAMO_OVERLAY }}" DYNAMO_VERSION=${{ variables.DYNAMO_VERSION }}
+    - export DYNAMO_CONTROL_IP_FILE=${{ artifacts.DYNAMO_CONTROL_IP.path }} DYNAMO_STARTUP_TIMEOUT=${{ variables.DYNAMO_STARTUP_TIMEOUT }}
+    - export DYNAMO_DISCOVERY=${{ variables.DYNAMO_DISCOVERY }} DYNAMO_REQUEST_PLANE=${{ variables.DYNAMO_REQUEST_PLANE }} DYNAMO_EVENT_PLANE=${{ variables.DYNAMO_EVENT_PLANE }}
+    - export DYNAMO_ENDPOINT_TYPES=${{ variables.DYNAMO_ENDPOINT_TYPES }} DYNAMO_WORKER_FLAGS="${{ variables.DYNAMO_WORKER_FLAGS }}"
+    - ENV_EXPORTS=$(python3 ${{ variables.DYNAMO_KIT }}/tools/run_with_env.py ${{ variables.TRTLLM_ENV_YAML_GEN }} | tee /dev/stderr)
+    - eval "${ENV_EXPORTS}"
+    - bash ${{ variables.DYNAMO_KIT }}/launch-worker.sh decode ${{ variables.TRTLLM_YAML_GEN }} "$(( ${{ variables.BASE_PORT }} + 2 ))" "1,2,3" 2>&1 | tee "${SFLOW_TASK_OUTPUT_DIR}/decode_rank${SLURM_PROCID:-0}.log"
+    probes:
+      readiness:
+        log_watch:
+          regex_pattern: DYNAMO_WORKER_READY
+        timeout: 1860
+        interval: 5
+    depends_on:
+    - dynamo_infrastructure
+  - name: frontend_server
+    resources:
+      nodes:
+        indices:
+        - 0
+    operator:
+      name: dynamo_container
+      ntasks: 1
+      ntasks_per_node: 1
+    script:
+    - set -euo pipefail
+    - export PYTHONNOUSERSITE=1
+    - export MODEL_PATH=${{ variables.MODEL_PATH }} DYNAMO_KIT=${{ variables.DYNAMO_KIT }} DYNAMO_CONTROL_IP_FILE=${{ artifacts.DYNAMO_CONTROL_IP.path }}
+    - export ROUTER_MODE=${{ variables.DYNAMO_ROUTER_MODE }} ENFORCE_DISAGG=${{ variables.ENFORCE_DISAGG }} DYNAMO_TOKENIZER=${{ variables.DYNAMO_TOKENIZER }}
+    - export DYNAMO_DISCOVERY=${{ variables.DYNAMO_DISCOVERY }} DYNAMO_REQUEST_PLANE=${{ variables.DYNAMO_REQUEST_PLANE }} DYNAMO_EVENT_PLANE=${{ variables.DYNAMO_EVENT_PLANE }}
+    - export DYNAMO_FRONTEND_TIMEOUT=${{ variables.DYNAMO_FRONTEND_TIMEOUT }} DYNAMO_FRONTEND_LOG_DIR="${SFLOW_TASK_OUTPUT_DIR}"
+    - 'true'
+    - bash ${{ variables.DYNAMO_KIT }}/launch-frontend.sh "$(( ${{ variables.FRONTEND_PORT }} + 0 ))" ${{ artifacts.FRONTEND_URLS.path }}
+    probes:
+      readiness:
+        log_watch:
+          regex_pattern: DYNAMO_FRONTEND_READY
+        timeout: 360
+        interval: 5
+    depends_on:
+    - prefill_server
+    - prefill_server_w1
+    - decode_server
+  - name: frontend_server_f1
+    resources:
+      nodes:
+        indices:
+        - 1
+    operator:
+      name: dynamo_container
+      ntasks: 1
+      ntasks_per_node: 1
+    script:
+    - set -euo pipefail
+    - export PYTHONNOUSERSITE=1
+    - export MODEL_PATH=${{ variables.MODEL_PATH }} DYNAMO_KIT=${{ variables.DYNAMO_KIT }} DYNAMO_CONTROL_IP_FILE=${{ artifacts.DYNAMO_CONTROL_IP.path }}
+    - export ROUTER_MODE=${{ variables.DYNAMO_ROUTER_MODE }} ENFORCE_DISAGG=${{ variables.ENFORCE_DISAGG }} DYNAMO_TOKENIZER=${{ variables.DYNAMO_TOKENIZER }}
+    - export DYNAMO_DISCOVERY=${{ variables.DYNAMO_DISCOVERY }} DYNAMO_REQUEST_PLANE=${{ variables.DYNAMO_REQUEST_PLANE }} DYNAMO_EVENT_PLANE=${{ variables.DYNAMO_EVENT_PLANE }}
+    - export DYNAMO_FRONTEND_TIMEOUT=${{ variables.DYNAMO_FRONTEND_TIMEOUT }} DYNAMO_FRONTEND_LOG_DIR="${SFLOW_TASK_OUTPUT_DIR}"
+    - 'true'
+    - bash ${{ variables.DYNAMO_KIT }}/launch-frontend.sh "$(( ${{ variables.FRONTEND_PORT }} + 1 ))" ${{ artifacts.FRONTEND_URLS.path }}
+    probes:
+      readiness:
+        log_watch:
+          regex_pattern: DYNAMO_FRONTEND_READY
+        timeout: 360
+        interval: 5
+    depends_on:
+    - prefill_server
+    - prefill_server_w1
+    - decode_server
+  - name: lcb_service
+    resources:
+      nodes:
+        indices:
+        - 0
+    operator:
+      name: lcb_container
+      ntasks: 1
+      ntasks_per_node: 1
+      log_to_file: false
+    script:
+    - set -eu
+    - cd /app
+    - 'exec /app/venv/bin/uvicorn server:app --host 0.0.0.0 --port 13835 --timeout-keep-alive 7200 --ws-ping-interval 30 --ws-ping-timeout 10
+
+      '
+    probes:
+      readiness:
+        log_watch:
+          regex_pattern: Uvicorn running
+        timeout: 600
+        interval: 5
+  - name: endpoint_benchmark
+    resources:
+      nodes:
+        indices:
+        - 0
+    operator:
+      name: endpoint_container
+      ntasks: 1
+      ntasks_per_node: 1
+    script:
+    - set -euo pipefail
+    - export PYTHONNOUSERSITE=1
+    - sleep ${{ variables.DYNAMO_SETTLE_S }}
+    - "/opt/venv/bin/python3 -c 'import sys\nfrom pathlib import Path\nurls = [l.strip() for l in Path(sys.argv[1]).read_text().splitlines() if l.strip()]\nif len(urls) != int(sys.argv[2]) or len(set(urls)) != len(urls):\n    raise SystemExit('\"'\"'Unexpected or duplicate server URLs in '\"'\"' + Path(sys.argv[1]).name)\n' ${{ artifacts.FRONTEND_URLS.path }} 2"
+    - FRONTEND_URLS_LIST=$(grep -v '^[[:space:]]*$' ${{ artifacts.FRONTEND_URLS.path }} | sort | paste -sd ',')
+    - test -n "${FRONTEND_URLS_LIST}"
+    - echo "FRONTEND_URLS_LIST=${FRONTEND_URLS_LIST}"
+    - RESOLVED_ENDPOINT_YAML=${SFLOW_TASK_OUTPUT_DIR}/endpoint_resolved.yaml
+    - '/opt/venv/bin/python3 ${{ variables.INPUTS_DIR }}/generate_endpoint_yaml.py --input ${{ variables.ENDPOINT_CONFIG }} --frontend-urls "${FRONTEND_URLS_LIST}" --output "${RESOLVED_ENDPOINT_YAML}"
+
+      '
+    - ENV_EXPORTS=$(/opt/venv/bin/python3 ${{ variables.INPUTS_DIR }}/run_with_env.py ${{ variables.ENDPOINT_ENV_YAML }} | tee /dev/stderr)
+    - eval "${ENV_EXPORTS}"
+    - /opt/venv/bin/inference-endpoint benchmark from-config -c "${RESOLVED_ENDPOINT_YAML}" --mode "${{ variables.MODE }}"
+    depends_on:
+    - frontend_server
+    - frontend_server_f1
+    - lcb_service

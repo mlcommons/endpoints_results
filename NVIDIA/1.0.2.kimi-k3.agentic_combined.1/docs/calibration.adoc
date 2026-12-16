@@ -1,0 +1,82 @@
+= Kimi K3 on GB300-NVL72: precision and calibration
+
+The line serves `nvidia/Kimi-K3-NVFP4` at revision `b2428a0b83a8b712ff2e1a8448a103d4175341f1`.
+The https://huggingface.co/nvidia/Kimi-K3-NVFP4/blob/b2428a0b83a8b712ff2e1a8448a103d4175341f1/README.md[checkpoint]
+was produced without calibration data: Model Optimizer converted MXFP4 experts to NVFP4 with `input_scale=1.0`
+and quantized supported attention projections to 128x128 per-block FP8 (Endpoints §2.9.3).
+The serving recipe adds no offline calibration step. For the FP8 weight-read path, load-time scales come from
+weights and activation scales from runtime values. Performance and accuracy phases use the same running server.
+
+[cols="2,3,2",options="header"]
+|===
+| Component | Format | Source
+
+| Routed-expert weights
+| NVFP4, group size 16
+| the checkpoint
+
+| Quantized attention projections
+| FP8 E4M3 weights with 128x128 block scales, adapted to UE8M0 backend scales; activations quantized at runtime
+| the checkpoint and TensorRT-LLM's FP8 weight-read path
+
+| Selected shared-expert and latent MoE projections
+| BF16 weights converted to block-scaled FP8 at load; activations quantized at runtime. TP-sharded shared
+projections stay BF16; fused gate/up conversion depends on attention data parallelism.
+| `KIMI_K3_FP8_WEIGHT_READ_MOE_MLP=1` in the worker environments
+
+| MoE combination
+| low-precision combine
+| `moe_config.use_low_precision_moe_combine: true`
+
+| MLA KV cache (Endpoints §2.9.5)
+| FP8
+| `kv_cache_config.dtype: fp8` in prefill and decode
+
+| KDA recurrent-state cache
+| BF16
+| `mamba_ssm_cache_dtype: bfloat16`
+
+| Drafter (Endpoints §2.9.4)
+| DSpark, separate draft checkpoint; rejection sampling (no top-k, no top-p) and block verification at C6, C12, C16, C24,
+C32, C48 and C96
+| `RadixArk/Kimi-K3-DSpark`, revision `3c5bac301d9cf392706189d82ed947feca6c2f0f`
+|===
+
+== Dynamic approximation (C6 to C96)
+
+`TRTLLM_K3_MLA_CTX_ABSORB=1`: when a batch holds one context request, a chunk of at most 1024 new tokens over at least
+4096 cached tokens is attended in MLA's absorbed (latent) form by the FP8 MLA decode kernel, with an FP8 query at unit scale.
+
+== Fused quantization and kernel changes (C6 to C96)
+
+These switches change where an FP8 or NVFP4 activation is produced, or which kernel computes a product. They add no
+calibration and no static scale: every scale is computed at runtime from the values it quantizes.
+
+[cols="2,4,2",options="header"]
+|===
+| Switch | Tensor and format | Numerics
+
+| `TRTLLM_K3_ATTN_RES_FP8_OUT=1`
+| The pre-attention residual mix also writes the FP8 E4M3 activation of the KDA q/k/v/g projection, 1x128 blocks
+with UE8M0 scales, in place of that GEMM's own quantize kernel
+| bit-identical
+
+| `TRTLLM_K3_LATENT_AR_QUANT=1`
+| The routed latent all-reduce also writes its RMSNorm output as FP8 E4M3, 1x128 blocks with UE8M0 scales, for the
+FP8 latent up-projection
+| bit-identical
+
+| `TRTLLM_NVFP4_QUANT_KF=1`
+| The NVFP4 (group 16) quantization of the MoE input runs in another kernel
+| bit-identical
+
+| `TRTLLM_K3_LOWM_FP8_LATENT_UP=1`
+| The FP8 latent up-projection of batches of at most 32 rows runs as a split-K block-scaled GEMM; same FP8 codes and
+scales
+| FP32 summation order of the K split only (bit-identical at split 1)
+
+| `TRTLLM_K3_MLA_FP8_Q_ABSORB=1`
+| The FP8 E4M3 query of the FP8 MLA decode kernel (unit scale, saturating at ±448, as without the switch) is rounded
+once from the FP32 accumulator of the absorbed `q_nope · W_UK` GEMM, instead of through BF16
+| one rounding instead of two
+|===

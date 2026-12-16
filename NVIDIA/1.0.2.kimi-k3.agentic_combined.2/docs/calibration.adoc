@@ -1,0 +1,43 @@
+= Kimi K3 on VR-NVL72: precision and calibration
+
+The line serves `nvidia/Kimi-K3-NVFP4` at revision `b2428a0b83a8b712ff2e1a8448a103d4175341f1`.
+The https://huggingface.co/nvidia/Kimi-K3-NVFP4/blob/b2428a0b83a8b712ff2e1a8448a103d4175341f1/README.md[checkpoint]
+was produced without calibration data: Model Optimizer converted MXFP4 experts to NVFP4 with `input_scale=1.0`
+and quantized supported attention projections to 128x128 per-block FP8 (Endpoints §2.9.3).
+The serving recipe adds no offline calibration step. For the FP8 weight-read path, load-time scales come from
+weights and activation scales from runtime values. Performance and accuracy phases use the same running server.
+
+[cols="2,3,2",options="header"]
+|===
+| Component | Format | Source
+
+| Routed-expert weights
+| NVFP4, group size 16
+| the checkpoint
+
+| Quantized attention projections
+| FP8 E4M3 weights with 128x128 block scales, adapted to UE8M0 backend scales; activations quantized at runtime
+| the checkpoint and TensorRT-LLM's FP8 weight-read path
+
+| Selected shared-expert and latent MoE projections
+| BF16 weights converted to block-scaled FP8 at load; activations quantized at runtime. TP-sharded shared
+projections stay BF16; fused gate/up conversion depends on attention data parallelism.
+| `KIMI_K3_FP8_WEIGHT_READ_MOE_MLP=1` in the worker environments
+
+| MoE combination
+| 8-bit dynamically quantized combine (FP8 E4M3)
+| `moe_config.use_low_precision_moe_combine: true`
+
+| MLA KV cache (Endpoints §2.9.5)
+| FP8 at C5, C15, C24, C32, C64 and C112. NVFP4 with both cache copies at C192, C512, C1024 and C1536;
+layers 91 and 92 stay FP8.
+| `kv_cache_config.dtype` and `TLLM_KIMI_K3_FP8_KV_LAYERS` in each point's prefill and decode settings
+
+| KDA recurrent-state cache
+| BF16; decode separately enables compact quantized MTP computation
+| `mamba_ssm_cache_dtype: bfloat16` and `TRTLLM_KDA_MTP_COMPACT_QUANTIZED=1`
+
+| Drafter (Endpoints §2.9.4)
+| DSpark, separate draft checkpoint; rejection sampling enabled at every point, block verification at C5, C15, C24, C32, C1024 and C1536
+| `Inferact/Kimi-K3-DSpark`, revision `cf6b8244620e7ea4b0651d214f28e89eac75bed6`
+|===

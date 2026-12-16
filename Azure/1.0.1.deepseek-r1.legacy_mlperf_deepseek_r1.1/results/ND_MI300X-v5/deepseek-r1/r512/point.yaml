@@ -1,0 +1,63 @@
+concurrency: 512
+region: high_concurrency
+dataset: legacy_mlperf_deepseek_r1
+dataset_name: MLPerf DeepSeek-R1 set (4,388 prompts from AIME, MATH500, GPQA, MMLU-Pro, LiveCodeBench)
+dataset_type: Performance
+dataset_link: https://inference.mlcommons-storage.org/metadata/deepseek-r1-datasets-fp8-eval.uri
+division: Standardized
+max_supported_concurrency: 2048
+model_name: deepseek-r1
+model_precision: FP8
+link_to_model: https://huggingface.co/deepseek-ai/DeepSeek-R1
+model_notes: Canonical deepseek-ai/DeepSeek-R1 checkpoint as published (block-scaled FP8 e4m3, HF revision 56d4cbbb), no weight
+  transformation. KV cache FP8 E4M3 (fnuz on gfx942) with unit scales. The native MTP head is used for speculative decoding
+  (1 speculative token(s)).
+seed_set: A
+target_cohort: 2026-11-C1
+shared_src: src/vllm
+shared_docs: docs
+runtime_settings:
+  load_pattern: concurrency
+  min_duration_ms: 0
+  required_min_duration_ms: 1200000
+  duration_config_field: settings.runtime.min_issue_duration_ms
+  duration_note: Configured issue-duration floor, not a steady-state-window guarantee. 0 means no issue-duration floor was
+    configured; the required minimum is a rules threshold, not an executed setting.
+  n_samples_to_issue: 4388
+  min_sample_count: 4388
+  stream_all_chunks: true
+  runtime:
+    scheduler_rng_seed: 10487924139932647040
+    sample_index_rng_seed: 586478644936801402
+    model_seed: 9315206023656308754
+warmup:
+  duration_s: 0
+  requests_issued: 0
+  requests_completed: 0
+  data_source: none; warmup disabled
+  concurrency: 0
+  initialization_steps:
+  - vLLM server started (CUDA graphs captured) and answered /v1/models, an `inference-endpoint probe` and a greedy smoke request
+    before the run
+kv_cache:
+  dtype: fp8_e4m3 (fnuz on gfx942)
+  scales: unit (1.0), data-independent
+  calibration: none
+speculative_decoding:
+  method: mtp
+  enabled: true
+  drafter: native MTP head of deepseek-ai/DeepSeek-R1 (model.layers.61)
+  model_id: deepseek-ai/DeepSeek-R1
+  weight_checksum: git-sha1:56d4cbbb4d29f4355bab4b9a39ccb717a14ad5ad
+  precision: FP8 block-scaled, as shipped
+  release_date: '2025-01-20'
+  link: https://huggingface.co/deepseek-ai/DeepSeek-R1
+  tokenizer: the target model's tokenizer (native head)
+  num_speculative_tokens: 1
+  verification: 'greedy (temperature 0): every emitted token is the target model''s argmax'
+steady_state:
+  window:
+    super_pass_size: 4388
+  status: insufficient_passes
+  verdict: not found
+  reason: no admissible steady plateau

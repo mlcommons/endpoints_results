@@ -1,0 +1,88 @@
+variables:
+  ENDPOINT_CONTAINER_IMAGE:
+    description: REQUIRED. inference-endpoint client image, mlcommons/endpoints commit d3c57f2 (ghcr.io/mlcommons/endpoints:d3c57f2), the client these points were measured with.
+    value: <endpoints-client-image-d3c57f2>
+  LCB_CONTAINER_IMAGE:
+    description: REQUIRED. lcb-service registry image or pre-imported .sqsh; pass via --set to override.
+    value: "ghcr.io/mlcommons/endpoints:9d749906-livecodebench"
+  WORK_DIR:
+    description: REQUIRED. Host path to repo root (main worktree), which is mounted inside container at the same location. Set via --set WORK_DIR=...
+    value: <endpoints-repo>
+  SCRATCH_DIR:
+    description: Host path to MLPerf scratch (datasets + models), mounted at same location inside container.
+    value: <gpt-oss-data-dir>
+  CONTAINER_MOUNTS:
+    value: <endpoints-repo>:<endpoints-repo>:ro,<gpt-oss-data-dir>:<gpt-oss-data-dir>,<gpt-oss-120b-checkpoint-dir>:<gpt-oss-120b-checkpoint-dir>:ro,<run-output-dir>:<run-output-dir>:ro,<run-output-dir>/sflow_output:<run-output-dir>/sflow_output:rw,<dynamo-1.4.2-overlay-dir>:<dynamo-1.4.2-overlay-dir>:ro,<autotuner-seed-dir>:<autotuner-seed-dir>:rw,<gpt-oss-120b-Eagle3-long-context-633caf45>:<gpt-oss-120b-Eagle3-long-context-633caf45>:ro
+  SLURM_ACCOUNT:
+    value: <slurm-account>
+  SLURM_PARTITION:
+    description: Your SLURM partition for the GPU nodes. Read by `sflow run`; for `sflow batch` pass --partition=<...> instead.
+    value: <slurm-partition>
+  SLURM_TIME:
+    value: 02:30:00
+  GPUS_PER_NODE:
+    type: integer
+    value: 4
+  SLURM_NODES:
+    description: 'Computed: ceil(TOTAL_GPUS / GPUS_PER_NODE). dep_d4_ng12 x72 -> 18 nodes.'
+    type: integer
+    value: 2
+  SEGMENT:
+    description: Topology segment size. =SLURM_NODES -> one rack (NVLink). =1 -> max spread across racks. Override with --set SEGMENT=1.
+    type: integer
+    value: 2
+  DYNAMO_CONTAINER_IMAGE:
+    description: 'Dynamo runtime image: etcd, NATS and the frontends'
+    value: <dynamo-runtime-image-1.4.2>
+operators:
+- name: host_bash
+  type: bash
+- name: trtllm_disagg_container
+  type: srun
+  container_image: ${{ variables.CONTAINER_IMAGE }}
+  container_writable: false
+  container_mount_home: true
+  container_remap_root: true
+  mpi: pmix
+  container_mounts:
+  - ${{ variables.CONTAINER_MOUNTS }}
+- name: endpoint_container
+  type: srun
+  container_image: ${{ variables.ENDPOINT_CONTAINER_IMAGE }}
+  container_writable: false
+  container_mount_home: false
+  container_remap_root: true
+  mpi: pmix
+  container_workdir: <run-output-dir>/sflow_output
+  container_mounts:
+  - ${{ variables.CONTAINER_MOUNTS }}
+  - ${{ variables.DATA_PATH }}/endpoint_accuracy:<run-output-dir>/sflow_output/dataset_cache:ro
+- name: lcb_container
+  type: srun
+  container_image: ${{ variables.LCB_CONTAINER_IMAGE }}
+  container_writable: false
+  container_mount_home: false
+  container_remap_root: false
+  container_mounts:
+  - ${{ variables.CONTAINER_MOUNTS }}
+  container_workdir: /app
+- name: dynamo_container
+  type: srun
+  container_image: ${{ variables.DYNAMO_CONTAINER_IMAGE }}
+  container_writable: true
+  container_mount_home: false
+  container_remap_root: true
+  container_mounts:
+  - ${{ variables.CONTAINER_MOUNTS }}
+backends:
+- name: slurm_cluster
+  type: slurm
+  default: true
+  account: ${{ variables.SLURM_ACCOUNT }}
+  partition: ${{ variables.SLURM_PARTITION }}
+  gpus_per_node: ${{ variables.GPUS_PER_NODE }}
+  time: ${{ variables.SLURM_TIME }}
+  nodes: ${{ variables.SLURM_NODES }}
+  extra_args:
+  - --segment=${{ variables.SEGMENT }}
+  - --exclusive

@@ -1,0 +1,37 @@
+--- a/vllm/model_executor/kernels/linear/scaled_mm/aiter.py
++++ b/vllm/model_executor/kernels/linear/scaled_mm/aiter.py
+@@ -409,6 +409,20 @@
+             ws, attr = params.weight_scale, params.WEIGHT_SCALE
+         if ws is not None and ws.dtype == torch.float8_e8m0fnu:
+             replace_parameter(layer, attr, _upcast_e8m0_to_fp32(ws).contiguous())
++        # PATCH (mlperf-endpoints-v1-submission/deepseek-r1): use AITER's pre-shuffled-weight block-scale GEMM
++        # for the weight shapes listed in DSR1_BPRESHUFFLE_SHAPES ("N:K,N:K,..."; run_benchmark.sh sets 7168:16384,
++        # DeepSeek-R1's o_proj at TP1). The weight is shuffled once here, at load time. kv_b_proj (32768:512)
++        # must never be listed: MLA reads its weight back to build W_UK / W_UV.
++        import os
++        n, k = self.config.weight_shape
++        allowed = {tuple(int(v) for v in p.split(":")) for p in
++                   os.environ.get("DSR1_BPRESHUFFLE_SHAPES", "").split(",") if p}
++        self._bpre = (n, k) in allowed and not self.use_triton
++        if self._bpre:
++            from aiter.ops.shuffle import shuffle_weight
++            w = params.weight
++            replace_parameter(layer, params.WEIGHT, shuffle_weight(w, (16, 16)).contiguous())
++            logger.info_once("dsr1 patch: pre-shuffled block-scale GEMM enabled for " + str(sorted(allowed)))
+ 
+     @classmethod
+     def is_supported(cls, compute_capability=None):
+@@ -464,6 +478,13 @@
+             Bs = Bs.to(torch.float32)
+ 
+         out_dtype = self.config.out_dtype
++        if getattr(self, "_bpre", False):
++            # the pre-shuffled kernel reads the per-token-group activation scales from memory laid out
++            # (K/128, M), presented as an (M, K/128) tensor: exactly what group quant with
++            # transpose_scale=True returns
++            return rocm_aiter_ops.gemm_a8w8_blockscale_bpreshuffle(
++                A, B, As.t().contiguous().view(As.shape), Bs, output_dtype=out_dtype
++            )
+         if self.use_triton:
+             gemm_a8w8_blockscale_op = rocm_aiter_ops.triton_gemm_a8w8_blockscale
+         else:

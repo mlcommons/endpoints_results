@@ -1,0 +1,100 @@
+<system version="2">
+  <cpu host_hash="0x141187757cfd3987" numaid="0" affinity="00000000,0000ffff,ffffffff" arch="x86_64" vendor="GenuineIntel" familyid="6" modelid="143">
+    <pci busid="0002:00:00.0" class="0x120000" vendor="0x1002" device="0x74b5" subsystem_vendor="0x1002" subsystem_device="0x74a1" link_speed="32.0 GT/s PCIe" link_width="16">
+      <gpu dev="0" sm="304" gcn="gfx942" arch="38911" rank="0" gdr="0">
+        <xgmi target="0003:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0004:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0005:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0006:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0007:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0008:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0009:00:00.0" count="1" tclass="0x120000"/>
+      </gpu>
+    </pci>
+    <nic>
+      <net name="eth0" dev="0" latency="0" speed="100000" port="0" guid="0x0" maxconn="65536" gdr="0"/>
+    </nic>
+    <pci busid="0003:00:00.0" class="0x120000" vendor="0x1002" device="0x74b5" subsystem_vendor="0x1002" subsystem_device="0x74a1" link_speed="32.0 GT/s PCIe" link_width="16">
+      <gpu dev="1" sm="304" gcn="gfx942" arch="38911" rank="1" gdr="0">
+        <xgmi target="0002:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0004:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0005:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0006:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0007:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0008:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0009:00:00.0" count="1" tclass="0x120000"/>
+      </gpu>
+    </pci>
+    <pci busid="0004:00:00.0" class="0x120000" vendor="0x1002" device="0x74b5" subsystem_vendor="0x1002" subsystem_device="0x74a1" link_speed="32.0 GT/s PCIe" link_width="16">
+      <gpu dev="2" sm="304" gcn="gfx942" arch="38911" rank="2" gdr="0">
+        <xgmi target="0002:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0003:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0005:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0006:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0007:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0008:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0009:00:00.0" count="1" tclass="0x120000"/>
+      </gpu>
+    </pci>
+    <pci busid="0005:00:00.0" class="0x120000" vendor="0x1002" device="0x74b5" subsystem_vendor="0x1002" subsystem_device="0x74a1" link_speed="32.0 GT/s PCIe" link_width="16">
+      <gpu dev="3" sm="304" gcn="gfx942" arch="38911" rank="3" gdr="0">
+        <xgmi target="0002:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0003:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0004:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0006:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0007:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0008:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0009:00:00.0" count="1" tclass="0x120000"/>
+      </gpu>
+    </pci>
+  </cpu>
+  <cpu host_hash="0x141187757cfd3987" numaid="1" affinity="ffffffff,ffff0000,00000000" arch="x86_64" vendor="GenuineIntel" familyid="6" modelid="143">
+    <pci busid="0006:00:00.0" class="0x120000" vendor="0x1002" device="0x74b5" subsystem_vendor="0x1002" subsystem_device="0x74a1" link_speed="32.0 GT/s PCIe" link_width="16">
+      <gpu dev="4" sm="304" gcn="gfx942" arch="38911" rank="4" gdr="0">
+        <xgmi target="0002:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0003:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0004:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0005:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0007:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0008:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0009:00:00.0" count="1" tclass="0x120000"/>
+      </gpu>
+    </pci>
+    <nic>
+      <net name="eth0" dev="0" latency="0" speed="100000" port="0" guid="0x0" maxconn="65536" gdr="0"/>
+    </nic>
+    <pci busid="0007:00:00.0" class="0x120000" vendor="0x1002" device="0x74b5" subsystem_vendor="0x1002" subsystem_device="0x74a1" link_speed="32.0 GT/s PCIe" link_width="16">
+      <gpu dev="5" sm="304" gcn="gfx942" arch="38911" rank="5" gdr="0">
+        <xgmi target="0002:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0003:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0004:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0005:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0006:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0008:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0009:00:00.0" count="1" tclass="0x120000"/>
+      </gpu>
+    </pci>
+    <pci busid="0008:00:00.0" class="0x120000" vendor="0x1002" device="0x74b5" subsystem_vendor="0x1002" subsystem_device="0x74a1" link_speed="32.0 GT/s PCIe" link_width="16">
+      <gpu dev="6" sm="304" gcn="gfx942" arch="38911" rank="6" gdr="0">
+        <xgmi target="0002:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0003:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0004:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0005:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0006:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0007:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0009:00:00.0" count="1" tclass="0x120000"/>
+      </gpu>
+    </pci>
+    <pci busid="0009:00:00.0" class="0x120000" vendor="0x1002" device="0x74b5" subsystem_vendor="0x1002" subsystem_device="0x74a1" link_speed="32.0 GT/s PCIe" link_width="16">
+      <gpu dev="7" sm="304" gcn="gfx942" arch="38911" rank="7" gdr="0">
+        <xgmi target="0002:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0003:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0004:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0005:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0006:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0007:00:00.0" count="1" tclass="0x120000"/>
+        <xgmi target="0008:00:00.0" count="1" tclass="0x120000"/>
+      </gpu>
+    </pci>
+  </cpu>
+</system>

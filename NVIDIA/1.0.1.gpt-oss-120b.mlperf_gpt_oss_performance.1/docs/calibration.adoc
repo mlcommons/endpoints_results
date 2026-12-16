@@ -1,0 +1,71 @@
+= GPT-OSS-120B on GB300-NVL72: precision and calibration
+
+No calibration data is used, and nothing is calibrated or tuned on the benchmark performance or accuracy datasets.
+The line serves the original `openai/gpt-oss-120b` checkpoint at revision `b5c939de8f754692c1647ca79fbf85e8c1e70f8a`
+as stored, without fine-tuning or offline transformation (Endpoints §2.9.3). Every format below that differs from the
+checkpoint is derived from the checkpoint alone when it loads, or at run time with scales from each call's values or
+fixed ones. The EAGLE3 drafter is `nvidia/gpt-oss-120b-Eagle3-long-context` at revision
+`633caf45f31288cbb70ee237f7c939db707ecc94`, as published (Endpoints §2.9.4). Performance and accuracy runs use the
+same settings, which the recipes in `src/` apply.
+
+[cols="2,3,2",options="header"]
+|===
+| Component | Format | Source
+
+| MoE expert weights
+| MXFP4
+| the checkpoint
+
+| MoE activations, every point except the prefill workers at C=1024
+| MXFP8: E4M3, one UE8M0 scale per 32 values, with scales from each call's values; at C=16 to 64 the same quantization
+runs inside the all-reduce before the MoE
+| quantized at run time
+
+| MoE of the prefill workers at C=1024
+| NVFP4 weights and activations (only the prefill workers at C=1024). The weights are repacked from the stored MXFP4
+when the model loads; no file is converted offline and no calibration data is used. The activations are quantized at
+run time. Both are E2M1 with one E4M3 scale per 16 values. Weights: the FP4 codes are kept, and each stored UE8M0
+scale becomes two E4M3 scales under a power-of-two global scale per expert and projection, set by the expert's
+largest exponent; this holds the stored values exactly, except in 35 of about 3.6e9 blocks, each at most 2^-17 of its
+expert's largest weight, whose values are rounded. Activations: block scales come from each call's values, under a
+fixed per-tensor scale from a bound of the input, not from data: sqrt(hidden size) times the largest RMSNorm weight
+for the first projection, and the clamped SwiGLU's clamp × (clamp + offset) for the second, each with 2% headroom for
+BF16 rounding
+| weights repacked at load from the stored MXFP4; activations quantized at run time
+
+| Other weights
+| BF16, except the lm_head below
+| the checkpoint
+
+| lm_head, target and drafter (Endpoints §2.9.4), at C=128 to 1024 (decode workers) and C=3072 to 12288
+| MXFP8 weights and activations, with weight scales from the stored weights and activation scales from each call's
+values
+| quantized at load from the BF16 weights
+
+| Logits into the sampler, target and drafter (Endpoints §2.9.4)
+| BF16 wherever the lm_head is MXFP8 (the decode workers at C=128 to 1024, and C=3072 to 12288); FP32, an exact
+widening of the lm_head's BF16 output, at C=16 to 64 and on the prefill workers at C=128 to 1024
+| the recipe
+
+| KV cache (Endpoints §2.9.5)
+| FP8 E4M3 with a fixed per-tensor scale of 1.0 for keys and values
+| the checkpoint has no KV scales; none is calibrated
+
+| Attention (Endpoints §2.9.6)
+| at every point, in prefill and decode, in the full and the sliding-window layers, in the drafter's layer and when
+the target verifies draft tokens: queries are cast to FP8 E4M3 with the same fixed scale of 1.0 as the keys and
+values; the softmax probabilities are rounded to FP8 E4M3 with a fixed scale before they multiply the values;
+accumulation is FP32 and the output BF16. Decode can split a long sequence into parts whose results are held in BF16
+and combined in FP32
+| the engine's default with an FP8 KV cache; no scale is calibrated
+
+| Drafter (Endpoints §2.9.4)
+| BF16 as published, except the lm_head above
+| the draft checkpoint
+
+| Draft verification (Endpoints §2.9.4)
+| strict (exact-match) acceptance: a draft token is kept only if it equals the target's own sample at its position,
+so every output token is the target's sample
+| the engine's default
+|===
+

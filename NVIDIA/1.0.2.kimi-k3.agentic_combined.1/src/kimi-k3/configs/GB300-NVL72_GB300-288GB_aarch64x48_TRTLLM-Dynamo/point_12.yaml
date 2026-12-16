@@ -1,0 +1,576 @@
+# Kimi K3, Dynamo (dynamo.frontend + dynamo.trtllm workers): concurrency 12.
+# 6 x 8-GPU aggregated servers (each prefills and decodes) on 12 nodes (48 GPUs), 1 dataset repeat(s) (613 trajectories); draft length K=7; SEGMENT_NODES=2.
+# Mode: BENCHMARK_MODE both: one SWE-bench run in the same job as the performance run.
+# The launch config of the measured point r12, minus the site variables SERVER_IMAGE and SERVER_OVERLAY_DIR (supply SERVER_IMAGE through --env or --set; see container/README.md).
+# NUM_CTX 0: the PREFILL_CONFIG and PREFILL_ENV artifacts and the prefill task never run (no prefill worker starts);
+# they are kept as the measured launch config held them.
+version: '0.1'
+variables:
+  ALLOCATION_SETUP:
+    value: []
+  ALLOCATION_CLEANUP:
+    value: []
+  NUMA_BIND:
+    value: 0
+  SEGMENT_NODES:
+    value: 2
+  MEMORY_CLOCK_MHZ:
+    value: 0
+  MEMORY_CLOCK_RESTORE:
+    value: ''
+  CONCURRENCY:
+    value: 12
+  NUM_TRAJECTORIES:
+    value: 613
+  NUM_CTX:
+    value: 0
+  NUM_GEN:
+    value: 6
+  GEN_GPUS:
+    value: 8
+  TOTAL_GPUS:
+    value: 48
+  TOTAL_NODES:
+    value: 12
+  CTX_GPUS:
+    value: 8
+  DRAFT_HEAD:
+    value: sglang
+  FRONTEND_NODE:
+    value: 2
+  CLIENT_NODE:
+    value: 2
+  DYNAMO_REQUEST_PLANE:
+    value: tcp
+  DYNAMO_DECODE_ENTRY:
+    value: /opt/k3-dynamo/helpers/dynamo_entry_v4.py
+  DYNAMO_DECODE_ROUTER_MODE:
+    value: least-loaded
+  DYNAMO_DECODE_EXTRA_ARGS:
+    value: ''
+  BENCHMARK_MODE:
+    value: both
+  SWE_ROOT:
+    value: ${{ variables.RESULTS_PATH }}/swe
+  SWE_IMAGE_REGISTRY:
+    description: Registry holding the ARM64 SWE-bench Verified images; required, set it with --set.
+    value: ''
+  DYNAMO_FRONTEND_PLACEMENT:
+    value: decode
+artifacts:
+- name: CLIENT_CONFIG
+  uri: file://client.yaml
+  content: |
+    name: kimi-k3-c12
+    version: '1.0'
+    type: online
+    submission_ref:
+      model: kimi-k3
+      ruleset: mlperf-endpoints-v1.0-2026-10-C1-A
+    model_params:
+      name: /models/kimi-k3
+      tokenizer_name: /models/kimi-k3
+      temperature: 1.0
+      top_p: 1.0
+      max_new_tokens: 8192
+      streaming: 'on'
+    datasets:
+    - name: agentic_combined
+      type: performance
+      path: /data/agentic_combined_v6.jsonl
+      accuracy_config:
+        eval_method: agentic_inference_inline
+      agentic_inference:
+        turn_timeout_s: 86400.0
+        enable_salt: true
+        inject_tool_delay: true
+        routing_headers:
+        - X-Session-ID
+        num_trajectories_to_issue: 613
+        stop_issuing_on_first_user_complete: false
+    - name: swe_bench
+      type: accuracy
+      accuracy_config:
+        eval_method: swe_bench_scorer
+        extras:
+          swebench_service_url: ${SWEBENCH_SERVICE_URL}
+          swebench_service_auth_token: ${SWEBENCH_SERVICE_AUTH_TOKEN}
+          num_instances: 200
+          workers: 16
+    settings:
+      load_pattern:
+        type: agentic_inference
+        target_concurrency: 12
+      client:
+        num_workers: 4
+        warmup_connections: 0
+        max_idle_time: 0.5
+        worker_initialization_timeout: 600.0
+      metrics_isl: false
+    endpoint_config:
+      endpoints:
+      - http://127.0.0.1:8000
+      api_type: openai
+    report_dir: /results/report
+- name: PREFILL_CONFIG
+  uri: file://prefill.yaml
+  content: |
+    tensor_parallel_size: 8
+    moe_expert_parallel_size: 8
+    pipeline_parallel_size: 1
+    enable_attention_dp: false
+    trust_remote_code: true
+    max_batch_size: 16
+    max_num_tokens: 16384
+    max_seq_len: 262144
+    enable_chunked_prefill: true
+    disable_overlap_scheduler: true
+    cuda_graph_config: null
+    moe_config:
+      backend: CUTEDSL
+      max_num_tokens: 8192
+      use_low_precision_moe_combine: true
+    kv_cache_config:
+      dtype: fp8
+      tokens_per_block: 64
+      mamba_ssm_cache_dtype: bfloat16
+      use_kv_cache_manager_v2: true
+      enable_block_reuse: true
+      block_reuse_config:
+        policy: per_conversation
+        max_num_turns: 1
+      mamba_state_config:
+        periodic_snapshot_interval: 0
+        additional_snapshot_offsets_from_end:
+        - 0
+      free_gpu_memory_fraction: 0.7
+      host_cache_size: 0
+    cache_transceiver_config:
+      backend: NIXL
+      transceiver_runtime: PYTHON
+      max_tokens_in_buffer: 1048576
+      kv_transfer_timeout_ms: 600000
+    num_serve_frontends: 8
+    stream_interval: 10
+    return_perf_metrics: false
+    print_iter_log: false
+    enable_iter_perf_stats: false
+    enable_iter_req_stats: false
+    gpus_per_node: 4
+- name: DECODE_CONFIG
+  uri: file://decode.yaml
+  content: |
+    tensor_parallel_size: 8
+    pipeline_parallel_size: 1
+    enable_attention_dp: false
+    trust_remote_code: true
+    moe_expert_parallel_size: 2
+    max_batch_size: 8
+    max_num_tokens: 8192
+    max_seq_len: 262144
+    cuda_graph_config:
+      batch_sizes:
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      - 7
+      - 8
+      enable_padding: true
+    speculative_config:
+      decoding_type: DSpark
+      speculative_model: /models/kimi-k3-dspark
+      max_draft_len: 7
+      block_size: 7
+      advanced_sampling_mode: no_topk_no_topp
+      use_rejection_sampling: true
+    moe_config:
+      backend: CUTEDSL
+      use_low_precision_moe_combine: true
+      max_num_tokens: 8192
+    kv_cache_config:
+      dtype: fp8
+      tokens_per_block: 64
+      mamba_ssm_cache_dtype: bfloat16
+      use_kv_cache_manager_v2: true
+      enable_block_reuse: true
+      mamba_state_config:
+        periodic_snapshot_interval: 0
+        additional_snapshot_offsets_from_end:
+        - 0
+      free_gpu_memory_fraction: 0.8
+      host_cache_size: 0
+      block_reuse_config:
+        max_num_turns: 1
+        policy: per_conversation
+    num_postprocess_workers: 4
+    num_serve_frontends: 8
+    stream_interval: 100
+    return_perf_metrics: false
+    print_iter_log: false
+    enable_iter_perf_stats: false
+    enable_iter_req_stats: false
+    gpus_per_node: 4
+    moe_tensor_parallel_size: 4
+    enable_chunked_prefill: true
+    enable_early_first_token_response: true
+    prefill_cuda_graph_backend: breakable
+    prefill_capture_num_tokens:
+    - 8192
+    - 6144
+    - 4096
+    - 3072
+    - 2048
+    - 1536
+    - 1280
+    - 1024
+    - 768
+    - 640
+    - 512
+    - 384
+    - 256
+    - 192
+    - 128
+    - 64
+    disable_mm_encoder: true
+- name: PREFILL_ENV
+  uri: file://prefill-env.yaml
+  content: |
+    MPI_UCX_RNDV_SCHEME: get_zcopy
+    TRTLLM_SERVER_DISABLE_GC: '1'
+    TRTLLM_WORKER_DISABLE_GC: '1'
+    NCCL_GRAPH_MIXING_SUPPORT: '0'
+    MIMALLOC_ARENA_RESERVE: '0'
+    OMP_NUM_THREADS: '1'
+    HF_HUB_TRUST_REMOTE_CODE: '1'
+    PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+    KIMI_K3_MLA_MAX_POSITIONS: '262144'
+    KIMI_K3_ATTN_RES_TOPOLOGY: '1'
+    TRTLLM_KV_TRANSFER_NUM_THREADS: '8'
+    TRTLLM_SERVE_ENABLE_MSGSPEC: '1'
+    WORKER_CPU_AFFINITY: numa
+    KIMI_K3_FP8_WEIGHT_READ_MOE_MLP: '1'
+    TRTLLM_MOE_A2A_FORCE_CFT: '0'
+    CUDA_SCALE_LAUNCH_QUEUES: 4x
+    TLLM_V2_CTX_COST_KV_OFFSET: '114000'
+    TLLM_V2_CTX_COST_KV_DEPTH_THRESHOLD: '143000'
+    TRTLLM_CUTEDSL_SM_RESERVE: '30'
+    TLLM_MOE_ASYNC_INPUT_QUANT: '0'
+    TRTLLM_DWDP_PREFETCH_GATHER: '1'
+    TRTLLM_DWDP_GATHER_KERNEL: tma
+    TRTLLM_DWDP_GATHER_THREADS: '128'
+    TLLM_AUTOTUNER_MULTIPROCESS: '0'
+    TLLM_FMHA_LIBS: -flashinfer_trtllm_gen
+    UCX_TLS: all
+    K3_TOKENIZER_FASTPATH: '1'
+    UCX_RNDV_SCHEME: put_zcopy
+    UCX_CUDA_IPC_ENABLE_MNNVL: n
+    DYN_SYSTEM_PORT: '0'
+    UCX_TCP_AF_PRIO: inet
+- name: DECODE_ENV
+  uri: file://decode-env.yaml
+  content: |
+    MPI_UCX_RNDV_SCHEME: get_zcopy
+    TRTLLM_SERVER_DISABLE_GC: '1'
+    TRTLLM_WORKER_DISABLE_GC: '1'
+    NCCL_GRAPH_MIXING_SUPPORT: '0'
+    MIMALLOC_ARENA_RESERVE: '0'
+    OMP_NUM_THREADS: '1'
+    HF_HUB_TRUST_REMOTE_CODE: '1'
+    PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+    WORKER_CPU_AFFINITY: numa
+    KIMI_K3_MLA_MAX_POSITIONS: '262144'
+    KIMI_K3_ATTN_RES_TOPOLOGY: '1'
+    KIMI_K3_FP8_WEIGHT_READ_MOE_MLP: '1'
+    TRTLLM_KV_TRANSFER_NUM_THREADS: '8'
+    TRTLLM_SERVE_ENABLE_MSGSPEC: '1'
+    TRTLLM_MOE_A2A_FORCE_CFT: '0'
+    UCX_TLS: all
+    K3_TOKENIZER_FASTPATH: '1'
+    UCX_RNDV_SCHEME: put_zcopy
+    UCX_CUDA_IPC_ENABLE_MNNVL: n
+    TLLM_LOG_LEVEL: INFO
+    DYN_SYSTEM_PORT: '0'
+    UCX_TCP_AF_PRIO: inet
+    CUDA_SCALE_LAUNCH_QUEUES: 4x
+    TLLM_AUTOTUNER_MULTIPROCESS: '0'
+    TLLM_DFLASH_FUSED_PROLOGUE: '1'
+    TLLM_DSPARK_FUSED_MARKOV: '1'
+    TLLM_DSPARK_MARKOV_SAMPLED_FEEDBACK: '1'
+    TLLM_FMHA_LIBS: -flashinfer_trtllm_gen
+    TLLM_MOE_ASYNC_INPUT_QUANT: '0'
+    TLLM_SPEC_FAST_RS: '1'
+    TLLM_SPEC_TAIL_FUSION: '1'
+    TLLM_SPEC_VOCAB_PARALLEL: '0'
+    TLLM_V2_CTX_COST_KV_DEPTH_THRESHOLD: '143000'
+    TLLM_V2_CTX_COST_KV_OFFSET: '114000'
+    TRTLLM_GEN_HOST_BUNDLE: '1'
+    TRTLLM_K3_ATTN_RES_PDL: '2'
+    TRTLLM_K3_ATTN_RES_PDL_MAX_M: '96'
+    TRTLLM_K3_FUSE_MOE_RESIDUAL: '1'
+    TRTLLM_K3_KDA_FAB_FUSED: '1'
+    TRTLLM_K3_MERGED_MOE_AR: '0'
+    TRTLLM_K3_MLA_FP8_Q_ABSORB: '1'
+    TRTLLM_K3_MLA_FUSE_GATE_A: '1'
+    TRTLLM_K3_ROUTE_TAIL: '1'
+    TRTLLM_KDA_BATCHED_REPLAY_SEED: '1'
+    TRTLLM_MNNVL_AR_ONESHOT_MAX_BYTES: '1572864'
+    TRTLLM_NO_FP64_NOAUX_TC: '1'
+    TLLM_MULTIMODAL_DISAGGREGATED: '1'
+    TLLM_KDA_FLASHINFER_PREFILL: '1'
+    TRTLLM_K3_NOAUX_TC_KF: '1'
+    TLLM_ROUTING_DISABLE_COOP_LAUNCH: '1'
+    TLLM_SPEC_BLOCK_VERIFY: '1'
+    TRTLLM_K3_ATTN_RES_FP8_OUT: '1'
+    TRTLLM_PURE_PREFILL_ITERATION: '1'
+    TORCHINDUCTOR_COMPILE_THREADS: '1'
+    TRTLLM_K3_OPROJ_LAMPORT: '1'
+    TRTLLM_K3_ATTN_RES_EARLY_TRIGGER: '1'
+    TRTLLM_K3_KDA_OUT_QUANT_DG: '1'
+    TRTLLM_CUTEDSL_MOE_BW_EVICT_FIRST: '1'
+    TRTLLM_K3_ROUTE_EARLY: '1'
+    TLLM_DFLASH_GQA_FUSED: '1'
+    TLLM_DFLASH_GQA_FUSED_LAYER: '1'
+    TLLM_CUTE_DSL_MLA_REDUCTION_PREFETCH: '1'
+    TRTLLM_K3_L2_PREFETCH: '1'
+    TRTLLM_K3_L2_PREFETCH_POINTS: post_attn:moe,post_moe:next
+    TRTLLM_K3_L2_PREFETCH_CAPS_MOE: 1-8:all
+    TRTLLM_K3_L2_PREFETCH_CAPS_NEXT: 1-8:64
+    TORCH_LOGS: recompiles
+    TLLM_CUTE_DSL_MLA_FILL_SPLIT: '1'
+    TRTLLM_K3_MLA_CTX_ABSORB: '1'
+    TRTLLM_K3_MLA_CTX_ABSORB_GROUP: '8'
+    TRTLLM_K3_MLA_GATE_FP8_DG: '1'
+    TRTLLM_K3_SHARED_EARLY_FORK: '1'
+    TRTLLM_K3_KDA_DG_LAMPORT: '1'
+    TRTLLM_K3_ATTN_RES_FP8_DG: '1'
+    TRTLLM_K3_LATENT_AR_QUANT: '1'
+    TRTLLM_NVFP4_QUANT_KF: '1'
+    TRTLLM_K3_DIRECT_READ: '1'
+    TRTLLM_K3_DIRECT_READ_VERIFY: '64'
+    TRTLLM_K3_MLA_CTX_ABSORB_FAST: '1'
+    TRTLLM_CUTEDSL_MOE_FC2_PDL: '1'
+    TRTLLM_K3_LOWM_FP8_LATENT_UP: '1'
+    TRTLLM_K3_FRONT_PRIO: '1'
+    TRTLLM_K3_SHARED_ORDER: after_fc1
+    TRTLLM_K3_SHARED_ORDER_MIN_ROWS: '18'
+- name: ROUTER_ENV
+  uri: file://frontend-env.yaml
+  content: |
+    TRTLLM_SERVE_ENABLE_MSGSPEC: '1'
+- name: AGG_ENTRY
+  uri: file://agg_entry.py
+  content: |
+    """Aggregated Kimi K3 Dynamo worker entry: the decode entry's visible-EOS stop mapping
+    (/opt/k3-dynamo/helpers/dynamo_entry_v4.py) without its decode-mode assertion."""
+    import runpy
+    import sys
+
+    sys.path.insert(0, "/opt/k3-dynamo/helpers")
+    from visible_eos_v4 import wrap_stop_mapper  # noqa: E402
+    from dynamo.trtllm.utils import request_utils  # noqa: E402
+
+    assert sys.argv[sys.argv.index("--disaggregation-mode") + 1] == "agg"
+    request_utils.apply_stop_conditions_to_sampling_params = wrap_stop_mapper(
+        request_utils.apply_stop_conditions_to_sampling_params)
+    runpy.run_module("dynamo.trtllm", run_name="__main__")
+workflow:
+  tasks:
+  - name: frontend
+    script:
+    - set -euo pipefail
+    - unset PYTHONPATH PYTHONHOME UV_PROJECT_ENVIRONMENT
+    - export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 TMPDIR=/tmp
+    - export HF_MODULES_CACHE="/tmp/kimi-${SLURM_JOB_ID}-${SLURM_STEP_ID}-${SLURM_PROCID:-0}/hf-modules"
+    - export XDG_CACHE_HOME="/tmp/kimi-${SLURM_JOB_ID}-${SLURM_STEP_ID}-${SLURM_PROCID:-0}/cache"
+    - export TLLM_AUTOTUNER_CACHE_PATH="$XDG_CACHE_HOME/autotuner.json"
+    - mkdir -p "$HF_MODULES_CACHE" "$XDG_CACHE_HOME"
+    - export ETCD_ENDPOINTS="${HEAD_NODE_IP}:2379" NATS_SERVER="nats://${HEAD_NODE_IP}:4222" DYN_NAMESPACE="k3-${SLURM_JOB_ID}"
+    - export DYN_SYSTEM_PORT=9200
+    - export DYN_RUNTIME_NUM_WORKER_THREADS=8 DYN_RUNTIME_MAX_BLOCKING_THREADS=16
+    - export PYTHONPATH="/opt/k3-dynamo/frontend"
+    - export DYNAMO_FRONTEND_CORE_SHA256=62a655022d023d86d12c23455dd810e12b4afa3bbc464ee9cd5de0567e6ebe03
+    - export DYN_TOKENIZER_CACHE_BYTES=268435456
+    - python3 -c 'import dynamo._core,os,hashlib;from pathlib import Path;p=Path(dynamo._core.__file__).resolve();assert str(p).startswith(str(Path(os.environ["PYTHONPATH"]).resolve())+"/");assert hashlib.sha256(p.read_bytes()).hexdigest()==__import__("os").environ["DYNAMO_FRONTEND_CORE_SHA256"];print("FRONTEND_RUNTIME_CORE",p,hashlib.sha256(p.read_bytes()).hexdigest())'
+    - echo DYNAMO_FRONTEND_STARTING
+    - exec python3 -m dynamo.frontend --namespace "$DYN_NAMESPACE" --http-host 0.0.0.0 --http-port 8000 --discovery-backend etcd --request-plane ${{ variables.DYNAMO_REQUEST_PLANE }} --event-plane nats --model-name /models/kimi-k3 --model-path /models/kimi-k3 --trust-remote-code --dyn-chat-processor dynamo --router-mode ${{ variables.DYNAMO_DECODE_ROUTER_MODE }} --migration-limit 0 --router-session-affinity-ttl-secs 14400 --router-session-affinity-mode hard
+  - name: prefill
+    script:
+    - set -euo pipefail
+    - unset PYTHONPATH PYTHONHOME UV_PROJECT_ENVIRONMENT
+    - export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 TMPDIR=/tmp
+    - export ETCD_ENDPOINTS="${HEAD_NODE_IP}:2379" NATS_SERVER="nats://${HEAD_NODE_IP}:4222" DYN_NAMESPACE="k3-${SLURM_JOB_ID}"
+    - export DYN_SYSTEM_PORT=$((9210 + SFLOW_REPLICA_INDEX))
+    - export HF_MODULES_CACHE="/tmp/kimi-${SLURM_JOB_ID}-${SLURM_STEP_ID}-${SLURM_PROCID:-0}/hf-modules"
+    - export XDG_CACHE_HOME="/tmp/kimi-${SLURM_JOB_ID}-${SLURM_STEP_ID}-${SLURM_PROCID:-0}/cache"
+    - export TLLM_AUTOTUNER_CACHE_PATH="$XDG_CACHE_HOME/autotuner.json"
+    - mkdir -p "$HF_MODULES_CACHE" "$XDG_CACHE_HOME"
+    - ENV_EXPORTS=$(python3 "${SFLOW_TOOLS}/run_with_env.py" "${PREFILL_ENV}")
+    - eval "$ENV_EXPORTS"
+    - unset UCX_NET_DEVICES
+    - |-
+      python3 - <<'PYCFG'
+      import os,yaml
+      from pathlib import Path
+      root=Path(os.environ['SFLOW_TASK_OUTPUT_DIR'])
+      cfg=yaml.safe_load(Path(os.environ['PREFILL_CONFIG']).read_text())
+      for key in ('num_serve_frontends','reasoning_parser'): cfg.pop(key,None)
+      if cfg.get('return_perf_metrics',False):
+          cfg['perf_metrics_output_dir']=str(root/'perf-metrics')
+      (root/('server-timing-'+os.environ.get('SLURM_PROCID','0')+'.yaml')).write_text(yaml.safe_dump(cfg,sort_keys=False))
+      PYCFG
+    - if [ "$CTX_GPUS" = 1 ]; then export TRTLLM_DWDP_RANK="$SFLOW_REPLICA_INDEX" TRTLLM_DWDP_MASTER_ADDR="$HEAD_NODE_IP"; fi
+    - exec trtllm-llmapi-launch env -u UCX_NET_DEVICES UCX_TLS="$UCX_TLS" python3 -m dynamo.trtllm --model /models/kimi-k3 --served-model-name /models/kimi-k3 --namespace "$DYN_NAMESPACE" --discovery-backend etcd --request-plane ${{ variables.DYNAMO_REQUEST_PLANE }} --event-plane nats --disaggregation-mode prefill --extra-engine-args "${SFLOW_TASK_OUTPUT_DIR}/server-timing-${SLURM_PROCID:-0}.yaml" --no-publish-metrics --no-publish-kv-events --dyn-reasoning-parser kimi_k3 --dyn-tool-call-parser kimi_k3 --router-mode least-loaded --conversation-affinity --conversation-affinity-dp-rank-source engine --router-session-affinity-ttl-secs 14400 --router-session-affinity-mode hard
+  - name: decode
+    script:
+    - set -euo pipefail
+    - unset PYTHONPATH PYTHONHOME UV_PROJECT_ENVIRONMENT
+    - export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 TMPDIR=/tmp
+    - export ETCD_ENDPOINTS="${HEAD_NODE_IP}:2379" NATS_SERVER="nats://${HEAD_NODE_IP}:4222" DYN_NAMESPACE="k3-${SLURM_JOB_ID}"
+    - export DYN_SYSTEM_PORT=$((9310 + SFLOW_REPLICA_INDEX))
+    - export HF_MODULES_CACHE="/tmp/kimi-${SLURM_JOB_ID}-${SLURM_STEP_ID}-${SLURM_PROCID:-0}/hf-modules"
+    - export XDG_CACHE_HOME="/tmp/kimi-${SLURM_JOB_ID}-${SLURM_STEP_ID}-${SLURM_PROCID:-0}/cache"
+    - export TLLM_AUTOTUNER_CACHE_PATH="$XDG_CACHE_HOME/autotuner.json"
+    - mkdir -p "$HF_MODULES_CACHE" "$XDG_CACHE_HOME"
+    - ENV_EXPORTS=$(python3 "${SFLOW_TOOLS}/run_with_env.py" "${DECODE_ENV}")
+    - eval "$ENV_EXPORTS"
+    - unset UCX_NET_DEVICES
+    - |-
+      python3 - <<'PYCFG'
+      import os,yaml
+      from pathlib import Path
+      root=Path(os.environ['SFLOW_TASK_OUTPUT_DIR'])
+      cfg=yaml.safe_load(Path(os.environ['DECODE_CONFIG']).read_text())
+      for key in ('num_serve_frontends','reasoning_parser'): cfg.pop(key,None)
+      if cfg.get('return_perf_metrics',False):
+          cfg['perf_metrics_output_dir']=str(root/'perf-metrics')
+      (root/('server-timing-'+os.environ.get('SLURM_PROCID','0')+'.yaml')).write_text(yaml.safe_dump(cfg,sort_keys=False))
+      PYCFG
+    - exec trtllm-llmapi-launch env -u UCX_NET_DEVICES UCX_TLS="$UCX_TLS" python3 "${AGG_ENTRY}" --model /models/kimi-k3 --served-model-name /models/kimi-k3 --namespace "$DYN_NAMESPACE" --discovery-backend etcd --request-plane ${{ variables.DYNAMO_REQUEST_PLANE }} --event-plane nats --disaggregation-mode agg --conversation-affinity --conversation-affinity-dp-rank-source engine --extra-engine-args "${SFLOW_TASK_OUTPUT_DIR}/server-timing-${SLURM_PROCID:-0}.yaml" --no-publish-metrics --no-publish-kv-events --dyn-reasoning-parser kimi_k3 --dyn-tool-call-parser kimi_k3 --router-mode ${{ variables.DYNAMO_DECODE_ROUTER_MODE }} ${{ variables.DYNAMO_DECODE_EXTRA_ARGS }} --router-session-affinity-ttl-secs 14400 --router-session-affinity-mode hard
+  - name: client_gate
+    operator: client
+    resources:
+      nodes:
+        indices:
+        - ${{ variables.CLIENT_NODE }}
+    depends_on:
+    - preflight
+    - swe_service
+    script:
+    - set -euo pipefail
+    - unset PYTHONPATH PYTHONHOME UV_PROJECT_ENVIRONMENT
+    - export PATH="/opt/venv/bin:$PATH"
+    - eval "$(python3 -c 'import json,os,shlex;d=json.load(open(os.environ["SFLOW_WORKFLOW_OUTPUT_DIR"]+"/swe-connection.json"));print("export SWEBENCH_SERVICE_URL="+shlex.quote(d["url"])+" SWEBENCH_SERVICE_AUTH_TOKEN="+shlex.quote(d["token"]))')"
+    - python3 -c 'import sys,inference_endpoint;from inference_endpoint.config.schema import BenchmarkConfig;c=BenchmarkConfig.from_yaml_file(__import__("os").environ["CLIENT_CONFIG"]);print("OFFICIAL_CLIENT_CONFIG_PASS",sys.executable,inference_endpoint.__file__)'
+  - name: benchmark
+    operator: client
+    resources:
+      nodes:
+        indices:
+        - ${{ variables.CLIENT_NODE }}
+    depends_on:
+    - frontend
+    - swe_service
+    script:
+    - set -euo pipefail
+    - unset PYTHONPATH PYTHONHOME UV_PROJECT_ENVIRONMENT
+    - test "${FRONTEND_NODE_IP}" = "${SFLOW_TASK_ASSIGNED_NODE_IPS%%,*}"
+    - eval "$(python3 -c 'import json,os,shlex;d=json.load(open(os.environ["SFLOW_WORKFLOW_OUTPUT_DIR"]+"/swe-connection.json"));print("export SWEBENCH_SERVICE_URL="+shlex.quote(d["url"])+" SWEBENCH_SERVICE_AUTH_TOKEN="+shlex.quote(d["token"]))')"
+    - export PATH="/opt/venv/bin:$PATH"
+    - python3 -c 'import sys,inference_endpoint;print("OFFICIAL_CLIENT",sys.executable,inference_endpoint.__file__)'
+    - export HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+    - python3 "${RECIPE}/scripts/node.py" wait-ready
+    - cp "${CLIENT_CONFIG}" "${SFLOW_WORKFLOW_OUTPUT_DIR}/launched-client.yaml"
+    - set +e
+    - /opt/venv/bin/python3 -m inference_endpoint.main benchmark from-config -c "${CLIENT_CONFIG}" --mode ${{ variables.BENCHMARK_MODE }}
+    - CLIENT_RC=$?
+    - printf "%s\n" "$CLIENT_RC" > "${SFLOW_WORKFLOW_OUTPUT_DIR}/benchmark-client-exit-code"
+    - exit "$CLIENT_RC"
+  - name: swe_service
+    operator: host
+    resources:
+      nodes:
+        indices:
+        - ${{ variables.CLIENT_NODE }}
+    depends_on:
+    - preflight
+    script:
+    - set -euo pipefail
+    - shim="$SFLOW_TASK_OUTPUT_DIR/utc-bin"; mkdir -p "$shim"
+    - |-
+      cat > "$shim/srun" <<'ARIA_SWE_UTC'
+      #!/usr/bin/env python3
+      """`srun` shim for the in-job SWE grader (it is put first on the swe_service task's PATH).
+
+      Why: on some Pyxis hosts the host's America/Los_Angeles zone file lands over the grader container's
+      /usr/share/zoneinfo/Etc/UTC, so `TZ=UTC` inside it still reads Pacific time and django__django-14855 fails two date tests
+      (-1 instance of 200). The service's `srun` is built by pyxis_environment.build_srun_command
+      with only PATH passed on (safe_srun_env), so the one place to reach the eval container is this shim.
+
+      What: the eval step is `srun ... bash -c <_EVAL_SCRIPT> pyxis-eval ...`. This puts the utc_fix function below before the
+      script's `cd /testbed` (a true UTC file from the image bound over Etc/UTC, /etc/localtime relinked, TZ=UTC; verified FIX_OK on all 200
+      images) and runs the real srun. Any other srun (agent steps, enroot list/remove) is passed through untouched. A fix that cannot be
+      placed (the script has no single `cd /testbed` line) or fails in the container ends the step with 97, never a silent Pacific grade.
+      """
+      import os
+      import shutil
+      import sys
+
+      FIX = r'''utc_fix() {
+        src=""
+        for f in /opt/miniconda3/envs/testbed/share/zoneinfo/Etc/UTC /opt/miniconda3/envs/testbed/lib/python*/site-packages/tzdata/zoneinfo/Etc/UTC /opt/miniconda3/envs/testbed/lib/python*/site-packages/pytz/zoneinfo/Etc/UTC /opt/miniconda3/share/zoneinfo/Etc/UTC /opt/miniconda3/pkgs/tzdata-*/share/zoneinfo/Etc/UTC; do
+          [ -f "$f" ] && { src=$f; break; }
+        done
+        [ -n "$src" ] || return 1
+        cp "$src" /tmp/UTC.real || return 1
+        mount --bind /tmp/UTC.real /usr/share/zoneinfo/Etc/UTC || return 1
+        ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime || return 1
+        [ "$(TZ=UTC date +%z)" = "+0000" ] && [ "$(TZ=America/Los_Angeles date +%z)" != "+0000" ] || return 1
+      }
+      utc_fix || { echo "UTC FIX FAILED" >&2; exit 97; }
+      export TZ=UTC
+      echo "ARIA_SWE_UTC_OK $(date +%z)" >&2
+      '''
+      ANCHOR = "cd /testbed\n"
+
+
+      def die(msg):
+          sys.stderr.write(f"ARIA_SWE_UTC: {msg}\n")
+          sys.exit(97)
+
+
+      def rewrite(argv):
+          """argv without the leading `srun`, the eval script (the word before `pyxis-eval`) carrying FIX; any other step as it came."""
+          if "pyxis-eval" not in argv:
+              return argv
+          i = argv.index("pyxis-eval") - 1
+          if i < 0 or argv[i].count(ANCHOR) != 1:
+              die(f"the eval script has no single {ANCHOR.strip()!r} line, the UTC fix was not placed")
+          return argv[:i] + [argv[i].replace(ANCHOR, FIX + ANCHOR, 1)] + argv[i + 1:]
+
+
+      def main():
+          here = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
+          path = os.pathsep.join(d for d in os.environ.get("PATH", "").split(os.pathsep) if os.path.realpath(d or ".") != here)
+          real = shutil.which("srun", path=path)
+          if real is None:
+              die("no srun on PATH beyond the shim")
+          os.execv(real, ["srun"] + rewrite(sys.argv[1:]))
+
+
+      if __name__ == "__main__":
+          main()
+      ARIA_SWE_UTC
+    - chmod +x "$shim/srun"
+    - export PATH="$shim:$PATH" TZ=UTC
+    - exec python3 "${{ variables.REPO_ROOT }}/NVIDIA/src/kimi-k3/scripts/swe_service.py"
+    probes:
+      readiness:
+        log_watch:
+          regex_pattern: SWE_READY
+        timeout: 900
+      failure:
+        log_watch:
+          regex_pattern: re:Traceback

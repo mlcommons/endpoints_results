@@ -1,0 +1,63 @@
+{
+  "recorded_at": "2026-11-06T18:42:08+00:00",
+  "image": "vllm/vllm-openai-rocm:v0.31.0",
+  "image_digests": [
+    "vllm/vllm-openai-rocm@sha256:749f6f3f944f12af49966ac523c1f8573e4b229594b541954bd5f879b4496b1f"
+  ],
+  "options": {
+    "SERVER": "tp8",
+    "KV_CACHE_DTYPE": "fp8_e4m3",
+    "NUM_SPEC_TOKENS": "1",
+    "CONCURRENCY": "45",
+    "N_SAMPLES": "4388",
+    "ACCURACY": "1",
+    "REUSED_SERVER": "0",
+    "RCCL_TOPO_SHA256": "2358feb5bea5408648416a1fc2e6c40c81cba1f9d8fd37fac759042077e9ab60"
+  },
+  "setups_commit": "658ee0232eb9eaa66388327b97ec9f0eb7011985",
+  "setups_dirty": true,
+  "servers": [
+    {
+      "container": "dsr1-vllm",
+      "host": null,
+      "image": "vllm/vllm-openai-rocm:v0.31.0",
+      "image_id": "sha256:749f6f3f944f12af49966ac523c1f8573e4b229594b541954bd5f879b4496b1f",
+      "args": [
+        "serve",
+        "/model",
+        "--served-model-name",
+        "deepseek-ai/DeepSeek-R1",
+        "--port",
+        "8000",
+        "--tensor-parallel-size",
+        "8",
+        "--kv-cache-dtype",
+        "fp8_e4m3",
+        "--block-size",
+        "64",
+        "--gpu-memory-utilization",
+        "0.95",
+        "--max-num-batched-tokens",
+        "16384",
+        "--speculative-config.method=mtp",
+        "--speculative-config.num_speculative_tokens=1",
+        "--compilation-config.cudagraph_mode=FULL_DECODE_ONLY",
+        "--trust-remote-code",
+        "--no-enable-prefix-caching"
+      ],
+      "env": [
+        "VLLM_ENGINE_READY_TIMEOUT_S=3600",
+        "NCCL_TOPO_FILE=/rccl_topo.xml",
+        "VLLM_ROCM_USE_AITER=1",
+        "VLLM_USE_RUST_FRONTEND=1"
+      ],
+      "gpus": null,
+      "cpuset_cpus": null,
+      "cpuset_mems": null,
+      "mounts": [
+        "DeepSeek-R1 -> /model",
+        "rccl_topo.xml -> /rccl_topo.xml"
+      ]
+    }
+  ]
+}

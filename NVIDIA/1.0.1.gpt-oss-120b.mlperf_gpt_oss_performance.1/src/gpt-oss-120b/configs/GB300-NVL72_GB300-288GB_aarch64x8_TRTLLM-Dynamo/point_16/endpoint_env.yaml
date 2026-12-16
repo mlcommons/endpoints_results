@@ -1,0 +1,4 @@
+PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+TIKTOKEN_RS_CACHE_DIR: ${DATA_PATH}/harmony_cache_gptoss
+HF_HOME: ${DATA_PATH}/hf_home
+HF_HUB_OFFLINE: '1'

@@ -1,0 +1,62 @@
+variables:
+  INPUTS_DIR:
+    value: <inputs-dir>
+  MODEL_PATH:
+    value: <gpt-oss-120b-checkpoint-dir>
+  DATA_PATH:
+    value: <gpt-oss-data-dir>
+  BASE_PORT:
+    value: 30000
+    type: integer
+  FRONTEND_PORT:
+    value: 8000
+    type: integer
+  CONTAINER_IMAGE:
+    value: <gptoss-trtllm-gb300-engine-image>
+  ENDPOINT_CONFIG:
+    value: <inputs-dir>/client.yaml
+  ENDPOINT_ENV_YAML:
+    value: <inputs-dir>/endpoint_env.yaml
+  TRTLLM_YAML:
+    value: <inputs-dir>/server.yaml
+  TRTLLM_ENV_YAML:
+    value: <inputs-dir>/server-env.yaml
+  FRONTEND_LAUNCH_PREFIX:
+    value: ''
+  MODE:
+    value: both
+  NUM_FRONTEND_SERVERS:
+    value: 4
+    type: integer
+  ENFORCE_DISAGG:
+    value: 0
+    type: integer
+  DYNAMO_KIT:
+    value: <inputs-dir>/dynamo/kit
+  DYNAMO_OVERLAY:
+    value: <dynamo-1.4.2-overlay-dir>
+  DYNAMO_VERSION:
+    value: 1.4.2
+  DYNAMO_STARTUP_TIMEOUT:
+    value: 1800
+    type: integer
+  DYNAMO_FRONTEND_TIMEOUT:
+    value: 300
+    type: integer
+  DYNAMO_SETTLE_S:
+    value: 30
+    type: integer
+  DYNAMO_ROUTER_MODE:
+    value: least-loaded
+  DYNAMO_TOKENIZER:
+    value: fastokens
+  DYNAMO_REQUEST_PLANE:
+    value: tcp
+  DYNAMO_EVENT_PLANE:
+    value: nats
+  DYNAMO_DISCOVERY:
+    value: etcd
+  DYNAMO_ENDPOINT_TYPES:
+    value: completions
+  DYNAMO_WORKER_FLAGS:
+    value: ''
